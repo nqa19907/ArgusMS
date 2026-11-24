@@ -1,3 +1,5 @@
+from __future__ import annotations
+
 import asyncio
 from fastapi import APIRouter, Depends, HTTPException, Request, Response, status
 from fastapi.responses import StreamingResponse
@@ -54,6 +56,6 @@ async def get_preview(
     if jpeg_bytes is None or not _is_stream_fresh(pipeline):
         raise HTTPException(
             status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
-            detail="Khung hình chưa sẵn sàng hoặc đã quá hạn (stale frame)",
+            detail="Frame unavailable or stale",
         )
     return Response(content=jpeg_bytes, media_type="image/jpeg")

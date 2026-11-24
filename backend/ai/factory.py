@@ -5,7 +5,8 @@ from backend.contracts import DetectionUpdate, FallDetector, FramePacket
 
 
 class ErrorDetector:
-    """Detector an toàn khi thiếu weights hoặc lỗi nạp pretrained model lúc startup."""
+    """Safe fallback detector when pretrained weights or adapter cannot be loaded."""
+
     def __init__(self, reason: str) -> None:
         self.model_id = "error-unavailable"
         self.reason = reason

@@ -1,38 +1,47 @@
+from __future__ import annotations
+
 import argparse
-import uuid
+import sys
 from backend.alerts.fcm import FcmSender
 from backend.config import load_settings
-from backend.storage import Storage, utc_now_iso
+from backend.contracts import PushEndpoint
+from backend.storage import Storage
 
 
-def main() -> None:
-    parser = argparse.ArgumentParser(description="Smoke test gửi thông báo FCM tới thiết bị đã ghép")
-    parser.add_argument("--device-id", required=True, help="Mã device_id trong SQLite")
+def main() -> int:
+    parser = argparse.ArgumentParser(description="Send a standalone FCM smoke test notification")
+    parser.add_argument("--device-id", required=True, help="Target device_id from SQLite devices table")
+    parser.add_argument("--silent", action="store_true", help="Force silent channel (fall_silent_v1)")
     args = parser.parse_args()
 
     app_settings, _ = load_settings()
     storage = Storage(app_settings.sqlite_path)
-    sender = FcmSender(app_settings.google_application_credentials)
+    device = storage.get_device(args.device_id)
+    if device is None:
+        print(f"Device not found: {args.device_id}")
+        return 1
+    if not device["active"]:
+        print(f"Device is revoked/inactive: {args.device_id}")
+        return 1
+    if not device["push_value"]:
+        print(f"Device has no registered FCM token (push_value is empty): {args.device_id}")
+        return 1
 
-    with storage._connect() as conn:
-        row = conn.execute(
-            "SELECT device_id, push_value, sound_enabled, active FROM devices WHERE device_id = ?",
-            (args.device_id,),
-        ).fetchone()
-
-    if row is None or not bool(row["active"]) or not row["push_value"]:
-        raise SystemExit(f"Thiết bị {args.device_id} không tồn tại, đã bị thu hồi hoặc chưa đăng ký FCM token.")
-
+    sender = FcmSender(ttl_seconds=app_settings.event_ttl_seconds)
+    endpoint = PushEndpoint(
+        kind=device["push_kind"] or "fcm_token",
+        value=device["push_value"],
+    )
+    sound_enabled = False if args.silent else bool(device["sound_enabled"])
     res = sender.send_test(
-        push_token=str(row["push_value"]),
-        sound_enabled=bool(row["sound_enabled"]),
+        endpoint=endpoint,
         installation_id=storage.get_installation_id(),
         camera_id=app_settings.camera_id,
-        event_id=f"evt-smoke-{uuid.uuid4().hex[:8]}",
-        confirmed_at=utc_now_iso(),
+        sound_enabled=sound_enabled,
     )
-    print(f"Outcome: {res.outcome} | Message ID: {res.provider_message_id} | Error: {res.error_message}")
+    print(f"Outcome: {res.outcome} | Message ID: {res.message_id} | Error: {res.error}")
+    return 0 if res.outcome == "accepted" else 2
 
 
 if __name__ == "__main__":
-    main()
+    sys.exit(main())

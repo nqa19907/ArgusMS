@@ -1,3 +1,5 @@
+from __future__ import annotations
+
 from collections import deque
 import threading
 import time
@@ -9,6 +11,7 @@ from backend.alerts.events import EventService
 from backend.camera.latest import LatestValue
 from backend.camera.reader import CameraReader
 from backend.config import AISettings, AppSettings
+from backend.contracts import FallDetector, SCHEMA_VERSION
 
 
 class Pipeline:
@@ -18,6 +21,7 @@ class Pipeline:
         ai_settings: AISettings,
         reader: CameraReader,
         event_service: EventService,
+        detector: FallDetector | None = None,
         on_status_broadcast: Callable[[dict], None] | None = None,
     ) -> None:
         self.app_settings = app_settings
@@ -31,7 +35,7 @@ class Pipeline:
         self._stop_event = threading.Event()
         self._thread: threading.Thread | None = None
 
-        self._detector = create_detector(ai_settings)
+        self._detector = detector if detector is not None else create_detector(ai_settings)
         self._state_machine = FallStateMachine(
             confirmation_seconds=ai_settings.confirmation_seconds,
             recovery_seconds=ai_settings.recovery_seconds,
@@ -65,7 +69,10 @@ class Pipeline:
             self._thread.join(timeout=3.0)
         self._thread = None
         self.latest_jpeg.clear()
-        self._detector.close()
+        try:
+            self._detector.close()
+        except Exception:
+            pass
 
     def switch_camera(self, new_url: str, camera_label: str = "") -> None:
         self.reset_session()
@@ -114,23 +121,19 @@ class Pipeline:
         if not force and (now - self._last_ws_status_mono) < 1.0:
             return
         self._last_ws_status_mono = now
-        self._on_status_broadcast({
-            "schema_version": 1,
-            "type": "camera.status",
-            "camera": self.reader.get_status(),
-        })
-        self._on_status_broadcast({
-            "schema_version": 1,
-            "type": "ai.status",
-            "ai": self.get_ai_status(),
-        })
+        self._on_status_broadcast(
+            {"schema_version": SCHEMA_VERSION, "type": "camera.status", "camera": self.reader.get_status()}
+        )
+        self._on_status_broadcast(
+            {"schema_version": SCHEMA_VERSION, "type": "ai.status", "ai": self.get_ai_status()}
+        )
 
     def _infer_loop(self) -> None:
         last_seq = 0
         min_jpeg_interval = 1.0 / max(self.app_settings.preview_fps, 0.5)
 
         while not self._stop_event.is_set():
-            packet, seq = self.reader.latest_frame.wait_newer(last_seq, timeout=0.3)
+            packet, seq = self.reader.latest_frame.wait_newer(last_seq, timeout=0.25)
             if packet is None:
                 self._emit_ws_status(force=False)
                 continue
@@ -160,6 +163,7 @@ class Pipeline:
                         candidate=cand,
                         captured_mono=packet.captured_mono,
                         model_id=update.model_id,
+                        captured_at_utc=packet.captured_at_utc,
                     )
                     if transition.just_confirmed:
                         self.event_service.create_once(transition)

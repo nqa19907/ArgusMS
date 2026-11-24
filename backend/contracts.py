@@ -1,6 +1,32 @@
+from __future__ import annotations
+
 from dataclasses import dataclass, field
+from datetime import datetime, timezone
 from typing import Literal, Protocol
 import numpy as np
+
+SCHEMA_VERSION = 1
+
+
+def utc_now() -> datetime:
+    return datetime.now(timezone.utc)
+
+
+def utc_now_iso(dt: datetime | None = None) -> str:
+    target = dt or utc_now()
+    if target.tzinfo is None:
+        target = target.replace(tzinfo=timezone.utc)
+    return target.astimezone(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
+
+
+def parse_utc_iso(value: str) -> datetime:
+    cleaned = value.strip()
+    if cleaned.endswith("Z"):
+        cleaned = cleaned[:-1] + "+00:00"
+    dt = datetime.fromisoformat(cleaned)
+    if dt.tzinfo is None:
+        dt = dt.replace(tzinfo=timezone.utc)
+    return dt.astimezone(timezone.utc)
 
 
 @dataclass(frozen=True)
@@ -21,7 +47,7 @@ class FallCandidate:
     valid_pose: bool
     onset_observed: bool
     low_posture: bool
-    reasons: tuple[str, ...] = field(default_factory=tuple)
+    reasons: tuple[str, ...] = ()
 
 
 @dataclass(frozen=True)
@@ -38,61 +64,38 @@ class DetectionUpdate:
 
 @dataclass(frozen=True)
 class StateTransition:
-    state: Literal["WARMUP", "NORMAL", "SUSPECTED", "CONFIRMED", "LATCHED", "RECOVERY", "UNKNOWN"]
     just_confirmed: bool
-    episode_id: str
-    camera_id: str
-    stream_session_id: str
-    track_id: int
-    occurred_at_utc: str
-    confirmed_at_utc: str
-    score: float
-    score_kind: Literal["rule_score", "uncalibrated_model_score"]
-    model_id: str
-    reasons: tuple[str, ...]
+    state: Literal["WARMUP", "NORMAL", "SUSPECTED", "CONFIRMED", "LATCHED", "RECOVERY", "UNKNOWN"]
+    episode_id: str | None = None
+    camera_id: str = ""
+    stream_session_id: str = ""
+    track_id: int = -1
+    occurred_at: str = ""
+    confirmed_at: str = ""
+    score: float = 0.0
+    score_kind: Literal["rule_score", "uncalibrated_model_score"] = "rule_score"
+    model_id: str = ""
+    reasons: tuple[str, ...] = field(default_factory=tuple)
 
 
 @dataclass(frozen=True)
-class FallEventRecord:
-    cursor: int
-    event_id: str
-    episode_id: str
-    installation_id: str
-    camera_id: str
-    stream_session_id: str
-    track_id: int
-    occurred_at: str
-    confirmed_at: str
-    score: float
-    score_kind: str
-    model_id: str
-    message: str
-    reasons: list[str]
-    is_test: bool
-    ack_at: str | None = None
+class PushEndpoint:
+    kind: Literal["fcm_token", "fid"] = "fcm_token"
+    value: str = ""
 
-    def to_dict(self) -> dict:
-        return {
-            "schema_version": 1,
-            "type": "fall.confirmed",
-            "event_id": self.event_id,
-            "episode_id": self.episode_id,
-            "installation_id": self.installation_id,
-            "camera_id": self.camera_id,
-            "stream_session_id": self.stream_session_id,
-            "track_id": self.track_id,
-            "occurred_at": self.occurred_at,
-            "confirmed_at": self.confirmed_at,
-            "score": round(self.score, 4),
-            "score_kind": self.score_kind,
-            "model_id": self.model_id,
-            "message": self.message,
-            "reasons": list(self.reasons),
-            "is_test": self.is_test,
-        }
+
+@dataclass(frozen=True)
+class PushResult:
+    outcome: Literal["accepted", "unregistered", "transient_error", "unavailable"]
+    message_id: str | None = None
+    error: str | None = None
 
 
 class FallDetector(Protocol):
     def process(self, packet: FramePacket) -> DetectionUpdate: ...
     def reset(self, stream_session_id: str) -> None: ...
     def close(self) -> None: ...
+
+
+class SequenceScorer(Protocol):
+    def score(self, window: np.ndarray, validity: np.ndarray) -> float: ...
