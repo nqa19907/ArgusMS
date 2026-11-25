@@ -22,6 +22,7 @@ class PoseSample:
     timestamp: float
     image_height: int
     pose: TrackedPose | None
+    image_width: int = 1
 
     @property
     def valid(self) -> bool:
@@ -31,7 +32,6 @@ class PoseSample:
         return bool(self.pose.valid_keypoints[TORSO_JOINTS].all()
                     and np.isfinite(points).all()
                     and (points[:, 2] > 0).all())
-
 
 @dataclass(frozen=True)
 class PoseWindow:
@@ -125,7 +125,8 @@ class PoseBuffer:
             if pose is not None:
                 pose = TrackedPose(pose.track_id, pose.bbox_xyxy.copy(), pose.confidence,
                                    pose.keypoints.copy(), pose.valid_keypoints.copy())
-            sample = PoseSample(packet.frame_id, now, packet.image_bgr.shape[0], pose)
+            sample = PoseSample(packet.frame_id, now, packet.image_bgr.shape[0], pose,
+                                packet.image_bgr.shape[1])
             history = self._tracks[track]
             # A slow source must not turn 30 sparse observations into a 3 s
             # window. Keep real timestamps, without padding missing ticks.

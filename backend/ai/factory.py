@@ -1,4 +1,4 @@
-"""Week-1 construction boundary. A pose preview is not a fall detector."""
+"""Construct detectors from the AI configuration."""
 
 from __future__ import annotations
 
@@ -10,7 +10,9 @@ import yaml
 
 from backend.ai.interface import FallDetector
 from backend.ai.mock import MockDetector
-from backend.ai.pose import PROJECT_ROOT, PoseEstimator
+from backend.ai.pose import PROJECT_ROOT, PoseEstimator, artifact_hash
+from backend.ai.pretrained import PretrainedDetector
+from backend.ai.features import FEATURE_VERSION, WINDOW_SAMPLES
 
 
 def load_settings(path: str | Path = "configs/ai.yaml") -> dict[str, Any]:
@@ -32,19 +34,30 @@ def create_pose_estimator(settings: Mapping[str, Any]) -> PoseEstimator:
     ) if key in settings})
 
 
-def create_detector(settings: Mapping[str, Any]) -> FallDetector:
-    """Create once at startup. Week 1 provides mock; scorer arrives in week 2.
+class ModelUnavailable(RuntimeError):
+    """The configured pose model could not be opened or verified."""
 
-    Fail explicitly for pretrained rather than silently substituting test
-    output or presenting skeleton tracking as completed fall recognition.
-    """
+
+def create_detector(settings: Mapping[str, Any]) -> FallDetector:
+    """Create once per inference worker."""
     mode = settings.get("mode", "pretrained")
     if mode == "mock":
         return MockDetector()
-    if mode == "pretrained":
-        raise NotImplementedError(
-            "Pretrained fall scoring/state machine belongs to week 2. "
-            "Use scripts/ai_smoke.py --mode pose for real pose estimation, "
-            "or mode=mock for development integration."
-        )
-    raise ValueError(f"Unsupported detector mode: {mode!r}; expected mock or pretrained")
+    if mode != "pretrained":
+        raise ValueError(f"Unsupported detector mode: {mode!r}; expected mock or pretrained")
+    if settings.get("window_samples", WINDOW_SAMPLES) != WINDOW_SAMPLES:
+        raise ValueError(f"{FEATURE_VERSION} requires {WINDOW_SAMPLES} samples")
+    weights = PROJECT_ROOT / Path(settings.get("pose_weights", "models/yolo11n-pose.pt"))
+    try:
+        digest = artifact_hash(weights)
+        expected = settings.get("pose_weights_sha256")
+        if expected and digest != expected:
+            raise ValueError(f"SHA-256 mismatch for {weights}")
+        estimator = create_pose_estimator(settings)
+    except Exception as exc:
+        raise ModelUnavailable(f"MODEL_UNAVAILABLE: {weights}: {exc}") from exc
+    try:
+        return PretrainedDetector(estimator, settings, f"{weights.stem}:{digest}:{FEATURE_VERSION}")
+    except Exception:
+        estimator.close()
+        raise

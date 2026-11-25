@@ -9,7 +9,7 @@ import cv2
 import numpy as np
 
 from backend.ai.buffer import PoseBuffer
-from backend.ai.factory import create_detector, load_settings
+from backend.ai.factory import ModelUnavailable, create_detector, load_settings
 from backend.ai.interface import FallDetector
 from backend.ai.pose import PoseEstimator, TrackedPose
 from backend.contracts import FramePacket
@@ -99,10 +99,10 @@ class IntegrationTests(unittest.TestCase):
         with self.assertRaises(RuntimeError):
             detector.process(packet())
 
-    def test_factory_does_not_disguise_missing_scorer(self):
+    def test_factory_does_not_disguise_missing_weights(self):
         settings = load_settings()
-        with self.assertRaisesRegex(NotImplementedError, "week 2"):
-            create_detector({**settings, "mode": "pretrained"})
+        with self.assertRaisesRegex(ModelUnavailable, "MODEL_UNAVAILABLE"):
+            create_detector({**settings, "mode": "pretrained", "pose_weights": "models/missing-test.pt"})
         with self.assertRaises(ValueError):
             create_detector({"mode": "typo"})
 

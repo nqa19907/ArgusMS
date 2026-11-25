@@ -1,4 +1,4 @@
-"""Preview real pose or deterministic mock independently of the backend/app."""
+"""Run pretrained fall detection, pose preview, or mock independently of the backend/app."""
 
 from __future__ import annotations
 
@@ -17,6 +17,7 @@ if __package__ in (None, ""):
 import cv2
 
 from backend.ai.factory import create_detector, create_pose_estimator, load_settings
+from backend.ai.state_machine import FallStateMachine
 from backend.contracts import FramePacket
 from evaluation.extract import FrameSource
 
@@ -43,7 +44,7 @@ def draw_poses(image, poses) -> None:
 def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--source", required=True, help="Video, RGB folder, RTSP URL, or webcam index")
-    parser.add_argument("--mode", choices=("pose", "mock"), default="pose")
+    parser.add_argument("--mode", choices=("pose", "mock", "pretrained"), default="pose")
     parser.add_argument("--config", default="configs/ai.yaml")
     parser.add_argument("--fps", type=float, help="Verified source FPS override")
     parser.add_argument("--timestamps", type=Path, help="CSV frame_id,time_s for image sequences/VFR")
@@ -54,7 +55,10 @@ def main() -> None:
     if args.max_frames is not None and args.max_frames < 1:
         parser.error("--max-frames must be positive")
     settings = load_settings(args.config)
-    engine = create_pose_estimator(settings) if args.mode == "pose" else create_detector({**settings, "mode": "mock"})
+    engine = create_pose_estimator(settings) if args.mode == "pose" else create_detector({**settings, "mode": args.mode})
+    machine = FallStateMachine(settings)
+    confirmed = 0
+    state = "WARMUP"
     source = int(args.source) if args.source.isdecimal() else args.source
     session = uuid.uuid4().hex
     count = detections = empty = 0
@@ -64,8 +68,9 @@ def main() -> None:
     try:
         with FrameSource(source, fps=args.fps, timestamps_path=args.timestamps) as frames:
             for frame_id, timestamp, image in frames:
-                image = cv2.flip(image,1)
                 before = perf_counter()
+                if args.mode != "pretrained":
+                    image = cv2.flip(image, 1)
                 if args.mode == "pose":
                     poses = engine.estimate(image)
                     amount = len(poses)
@@ -76,7 +81,22 @@ def main() -> None:
                     if count < 3:
                         print(json.dumps(update.to_dict(), ensure_ascii=False))
                     amount = len(update.candidates)
-                    poses = []
+                    poses = engine.last_poses if args.mode == "pretrained" else ()
+                    if args.mode == "pretrained":
+                        transitions = machine.update(update, timestamp)
+                        if update.sampled:
+                            priority = ("CONFIRMED", "SUSPECTED", "LATCHED", "RECOVERY", "NORMAL", "UNKNOWN")
+                            states = {item.state for item in transitions}
+                            new_state = next((item for item in priority if item in states), "WARMUP")
+                            if new_state != state:
+                                print(json.dumps({"type": "ai.status", "state": new_state,
+                                                  "timestamp": timestamp, "frame_id": frame_id}))
+                            state = new_state
+                        for item in transitions:
+                            if item.just_confirmed:
+                                confirmed += 1
+                                print(json.dumps({"type": "fall.confirmed", "track_id": item.track_id,
+                                                  "timestamp": timestamp, "episode_id": item.episode_id}))
                 elapsed_ms += (perf_counter() - before) * 1000
                 count += 1
                 detections += amount
@@ -85,6 +105,8 @@ def main() -> None:
                     canvas = image.copy()
                     draw_poses(canvas, poses)
                     text = f"{args.mode} frame={frame_id} t={timestamp:.2f} " + (f"people={amount}" if amount else "empty")
+                    if args.mode == "pretrained":
+                        text += f" {state}"
                     cv2.putText(canvas, text, (10, 25), cv2.FONT_HERSHEY_SIMPLEX, 0.55, (0, 255, 255), 2)
                     if args.output:
                         if writer is None:
@@ -95,7 +117,7 @@ def main() -> None:
                                 raise OSError("Unable to open annotated video output")
                         writer.write(canvas)
                     if not args.no_preview:
-                        cv2.imshow("ArgusMS SV1 week 1 (q to stop)", canvas)
+                        cv2.imshow("Pose Detection (q to stop)", canvas)
                         if cv2.waitKey(1) & 0xFF == ord("q"):
                             break
                 if args.max_frames is not None and count >= args.max_frames:
@@ -111,7 +133,8 @@ def main() -> None:
                       "detections": detections, "empty_frames": empty,
                       "mean_inference_ms": elapsed_ms / count if count else 0,
                       "processing_fps": count / seconds if seconds else 0,
-                      "fall_scoring_available": False}, indent=2))
+                      "fall_scoring_available": args.mode == "pretrained",
+                      "confirmed_episodes": confirmed}, indent=2))
 
 
 if __name__ == "__main__":

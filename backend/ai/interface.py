@@ -16,6 +16,8 @@ class FallDetector(Protocol):
 
     reset() is required on reconnect/switch. Errors propagate to the pipeline;
     an empty candidates tuple means no evidence, rather than an inference error.
+    Pass each update to FallStateMachine with the packet's captured_mono.
+    Updates with sampled=False are ignored by temporal confirmation.
     """
 
     def process(self, packet: FramePacket) -> DetectionUpdate: ...

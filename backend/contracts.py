@@ -53,6 +53,7 @@ class FallCandidate:
     onset_observed: bool
     low_posture: bool
     reasons: tuple[str, ...]
+    upright: bool = field(default=False, repr=False)
 
 
 @dataclass(frozen=True)
@@ -71,6 +72,7 @@ class DetectionUpdate:
     inference_ms: float
     model_id: str
     is_test: bool = False
+    sampled: bool = field(default=True, repr=False)
     schema_version: Literal[1] = field(default=SCHEMA_VERSION, init=False)
 
     def to_dict(self) -> dict[str, object]:
@@ -78,7 +80,9 @@ class DetectionUpdate:
         from dataclasses import asdict
 
         payload = asdict(self)
+        payload.pop("sampled")
         for candidate in payload["candidates"]:
+            candidate.pop("upright")
             candidate["reasons"] = list(candidate["reasons"])
         payload["candidates"] = list(payload["candidates"])
         return payload
