@@ -16,6 +16,8 @@ from numpy.typing import NDArray
 
 SCHEMA_VERSION = 1
 ScoreKind = Literal["rule_score", "uncalibrated_model_score"]
+AIState = Literal["LOADING", "WARMUP", "READY", "DEGRADED", "ERROR"]
+FallState = Literal["WARMUP", "NORMAL", "SUSPECTED", "CONFIRMED", "LATCHED", "RECOVERY", "UNKNOWN"]
 
 
 @dataclass(frozen=True)
@@ -52,7 +54,7 @@ class FallCandidate:
     valid_pose: bool
     onset_observed: bool
     low_posture: bool
-    reasons: tuple[str, ...]
+    reasons: tuple[str, ...] = ()
     upright: bool = field(default=False, repr=False)
 
 
@@ -73,6 +75,8 @@ class DetectionUpdate:
     model_id: str
     is_test: bool = False
     sampled: bool = field(default=True, repr=False)
+    warmup_remaining_samples: int = 0
+    ai_state: AIState = "READY"
     schema_version: Literal[1] = field(default=SCHEMA_VERSION, init=False)
 
     def to_dict(self) -> dict[str, object]:
@@ -80,7 +84,8 @@ class DetectionUpdate:
         from dataclasses import asdict
 
         payload = asdict(self)
-        payload.pop("sampled")
+        for internal in ("sampled", "ai_state", "warmup_remaining_samples"):
+            payload.pop(internal)
         for candidate in payload["candidates"]:
             candidate.pop("upright")
             candidate["reasons"] = list(candidate["reasons"])
@@ -129,6 +134,62 @@ class FallEventDTO:
             "occurred_at": self.occurred_at,
             "confirmed_at": self.confirmed_at,
             "score": self.score,
+            "score_kind": self.score_kind,
+            "model_id": self.model_id,
+            "message": self.message,
+            "reasons": list(self.reasons),
+            "is_test": self.is_test,
+        }
+
+
+@dataclass(frozen=True)
+class StateTransition:
+    state: FallState
+    just_confirmed: bool
+    episode_id: str
+    camera_id: str
+    stream_session_id: str
+    track_id: int
+    occurred_at_utc: str
+    confirmed_at_utc: str
+    score: float
+    score_kind: ScoreKind
+    model_id: str
+    reasons: tuple[str, ...]
+
+
+@dataclass(frozen=True)
+class FallEventRecord:
+    cursor: int
+    event_id: str
+    episode_id: str
+    installation_id: str
+    camera_id: str
+    stream_session_id: str
+    track_id: int
+    occurred_at: str
+    confirmed_at: str
+    score: float
+    score_kind: str
+    model_id: str
+    message: str
+    reasons: list[str]
+    is_test: bool
+    ack_at: str | None = None
+
+    def to_dict(self) -> dict:
+        return {
+            "schema_version": 1,
+            "type": "fall.confirmed",
+            "event_id": self.event_id,
+            "episode_id": self.episode_id,
+            "installation_id": self.installation_id,
+            "camera_id": self.camera_id,
+            "stream_session_id": self.stream_session_id,
+            "track_id": self.track_id,
+            "occurred_at": self.occurred_at,
+            "confirmed_at": self.confirmed_at,
+            "score": round(self.score, 4),
             "score_kind": self.score_kind,
             "model_id": self.model_id,
             "message": self.message,

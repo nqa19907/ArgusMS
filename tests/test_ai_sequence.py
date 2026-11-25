@@ -4,7 +4,7 @@ from dataclasses import replace
 from pathlib import Path
 from tempfile import TemporaryDirectory
 import unittest
-from unittest.mock import patch
+from unittest.mock import Mock, patch
 
 import numpy as np
 
@@ -12,7 +12,10 @@ from backend.ai.features import InvalidPoseWindow, extract_kinematics, from_pose
 from backend.ai.pose import TrackedPose
 from backend.ai.pretrained import PretrainedDetector
 from backend.ai.state_machine import FallStateMachine
+from backend.camera.reader import CameraReader
+from backend.config import AISettings, AppSettings, load_settings
 from backend.contracts import FramePacket
+from backend.pipeline import Pipeline
 from evaluation.evaluate import replay_cache, replay_events, summarize
 from evaluation.extract import extract_clip, normalize_window as offline_features
 
@@ -148,6 +151,66 @@ class SequenceTests(unittest.TestCase):
         falls = [{"label": "fall", "onset_s": 1, "impact_s": 2, "end_s": 6}]
         result = summarize([3, 4, 10], falls, 12)
         self.assertEqual((result["tp"], result["fp"], result["fn"], result["duplicates"]), (1, 1, 0, 1))
+
+
+class BackendPipelineTests(unittest.TestCase):
+    def test_pretrained_confirms_once_with_frame_timestamps(self):
+        _, settings = load_settings()
+        self.assertTrue(settings.pose_weights_sha256)
+        self.assertEqual(settings.thresholds["torso_angle_degrees"], 60)
+        estimator = FakeEstimator()
+        service = Mock()
+        status = Mock()
+        with (
+            patch("backend.ai.factory.artifact_hash", return_value=settings.pose_weights_sha256),
+            patch("backend.ai.factory.create_pose_estimator", return_value=estimator),
+        ):
+            pipeline = Pipeline(AppSettings(), settings, CameraReader("cam"), service, status)
+        pipeline.reset_session("fixture")
+        try:
+            image = np.zeros((100, 100, 3), np.uint8)
+            for i in range(70):
+                estimator.pose = observation("standing" if i < 35 else "lying")
+                pipeline._process_packet(FramePacket(
+                    "cam", "fixture", i, i / 10, f"2026-11-25T02:00:{i // 10:02}.{i % 10}Z", image,
+                ))
+            service.create_once.assert_called_once()
+            event = service.create_once.call_args.args[0]
+            self.assertEqual(event.occurred_at_utc, "2026-11-25T02:00:03.5Z")
+            self.assertEqual(event.confirmed_at_utc, "2026-11-25T02:00:05.5Z")
+            self.assertTrue(event.episode_id)
+            self.assertEqual(pipeline.get_ai_status()["state"], "READY")
+            self.assertEqual(status.call_args.args[0]["type"], "ai.status")
+        finally:
+            pipeline.stop()
+
+    def test_missing_model_keeps_preview_and_reports_error(self):
+        service = Mock()
+        pipeline = Pipeline(
+            AppSettings(), AISettings(mode="pretrained", pose_weights="models/missing-test.pt"),
+            CameraReader("cam"), service,
+        )
+        try:
+            packet = FramePacket("cam", "fixture", 0, 0, "", np.zeros((100, 100, 3), np.uint8))
+            pipeline.reset_session("fixture")
+            pipeline._process_packet(packet)
+            self.assertEqual(pipeline.get_ai_status()["state"], "ERROR")
+            self.assertTrue(pipeline.latest_jpeg.get()[0])
+            service.create_once.assert_not_called()
+        finally:
+            pipeline.stop()
+
+    def test_mock_is_excluded_from_confirmation(self):
+        service = Mock()
+        pipeline = Pipeline(AppSettings(), AISettings(mode="mock"), CameraReader("cam"), service)
+        try:
+            packet = FramePacket("cam", "fixture", 0, 0, "", np.zeros((100, 100, 3), np.uint8))
+            with patch.object(pipeline._state_machine, "update") as update:
+                pipeline._process_packet(packet)
+            update.assert_not_called()
+            service.create_once.assert_not_called()
+        finally:
+            pipeline.stop()
 
 
 if __name__ == "__main__":

@@ -11,7 +11,7 @@ from backend.ai.buffer import PoseBuffer, PoseWindow
 from backend.ai.features import (
     InvalidPoseWindow, extract_kinematics, feature_validity, from_pose_window, normalize_window,
 )
-from backend.contracts import DetectionUpdate, FallCandidate, FramePacket
+from backend.contracts import AIState, DetectionUpdate, FallCandidate, FramePacket
 
 
 BUFFER_KEYS = ("sample_hz", "window_samples", "max_pose_gap_seconds", "min_valid_window_fraction")
@@ -111,13 +111,24 @@ class PretrainedDetector:
         self.last_poses = tuple(self.estimator.estimate(packet.image_bgr))
         sampled = self.buffer.add(packet, self.last_poses)
         candidates = ()
+        warmup = self._latest.warmup_remaining_samples if self._latest else self.buffer.window_samples
+        state: AIState = self._latest.ai_state if self._latest else "WARMUP"
         if sampled:
+            windows = [self.buffer.window(track) for track in self.buffer.track_ids]
             candidates = tuple(
-                candidate for track in self.buffer.track_ids
-                if (candidate := self.scorer.score(self.buffer.window(track))) is not None
+                candidate for window in windows
+                if window is not None and (candidate := self.scorer.score(window)) is not None
             )
-        self._latest = DetectionUpdate(*session, packet.frame_id, candidates,
-                                       (perf_counter() - started) * 1000, self.model_id, sampled=sampled)
+            available = max((len(window.samples) for window in windows if window is not None), default=0)
+            warmup = 0 if candidates else self.buffer.window_samples - available
+            if any(candidate.valid_pose for candidate in candidates):
+                state = "READY"
+            else:
+                state = "WARMUP" if warmup else "DEGRADED"
+        self._latest = DetectionUpdate(
+            *session, packet.frame_id, candidates, (perf_counter() - started) * 1000, self.model_id,
+            sampled=sampled, warmup_remaining_samples=warmup, ai_state=state,
+        )
         return self._latest
 
     def reset(self) -> None:

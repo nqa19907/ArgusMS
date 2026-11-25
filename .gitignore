@@ -12,8 +12,8 @@ htmlcov/
 coverage.xml
 .tox/
 *.egg-info/
-/build/
-/dist/
+build/
+dist/
 
 
 .env
@@ -25,8 +25,10 @@ coverage.xml
 /runtime/
 /runs/
 *.log
-/data/raw/
-/data/features/
+/data/raw/*
+!/data/raw/.gitkeep
+/data/features/*
+!/data/features/.gitkeep
 
 
 /models/*.pt
@@ -40,3 +42,43 @@ coverage.xml
 .DS_Store
 Thumbs.db
 Desktop.ini
+
+# Môi trường ảo Python & Cache
+ENV/
+*$py.class
+.Installed
+
+# Bí mật, cấu hình cục bộ & Khóa Firebase Admin (TUYỆT ĐỐI KHÔNG COMMIT)
+*firebase-adminsdk*.json
+*service-account*.json
+secrets/
+
+# Cơ sở dữ liệu Runtime SQLite
+runtime/*.db
+runtime/*.db-shm
+runtime/*.db-wal
+runtime/*.sqlite*
+
+# Công cụ thực thi ngoài (MediaMTX / FFmpeg binary trên Windows)
+mediamtx.exe
+mediamtx
+ffmpeg.exe
+
+# Flutter / Android Build Artifacts
+mobile/.dart_tool/
+mobile/.packages
+mobile/build/
+mobile/.flutter-plugins
+mobile/.flutter-plugins-dependencies
+mobile/android/.gradle/
+mobile/android/captures/
+mobile/android/local.properties
+mobile/android/key.properties
+mobile/android/app/debug/
+mobile/android/app/profile/
+mobile/android/app/release/
+*.apk
+*.aab
+
+# IDE & Hệ điều hành
+*.swp

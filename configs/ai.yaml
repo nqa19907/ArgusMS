@@ -3,13 +3,11 @@
 # Các ngưỡng là điểm bắt đầu thử nghiệm; chỉ hiệu chỉnh trên validation.
 # Không lưu URL RTSP hoặc thông tin bí mật trong file này.
 
-# pretrained = (pose + luật); 
-# Online chỉ chạy một scorer. Chỉ chọn trained sau khi có checkpoint thật
-# và đã kiểm chứng chất lượng, tốc độ, metadata tương thích.
+# pretrained uses YOLO pose and temporal fall rules.
 mode: pretrained
 
 pose_weights: models/yolo11n-pose.pt
-# SHA-256 ??i chi?u v?i yolo11n-pose.pt t? release ultralytics/assets v8.3.0.
+# SHA-256 of yolo11n-pose.pt from ultralytics/assets v8.3.0.
 pose_weights_sha256: 869e83fcdffdc7371fa4e34cd8e51c838cc729571d1635e5141e3075e9319dc0
 device: cpu
 image_size: 480

@@ -4,17 +4,18 @@ from dataclasses import dataclass
 import math
 from uuid import uuid4
 
-from backend.contracts import DetectionUpdate, FallCandidate
+from backend.contracts import DetectionUpdate, FallCandidate, FallState
 
 
 @dataclass(frozen=True)
 class FallTransition:
     track_id: int
-    state: str
+    state: FallState
     timestamp: float
     episode_id: str | None
     onset_timestamp: float | None
     candidate: FallCandidate | None
+    onset_at_utc: str | None = None
 
     @property
     def just_confirmed(self) -> bool:
@@ -24,6 +25,7 @@ class FallTransition:
 @dataclass
 class _Episode:
     onset: float | None = None
+    onset_at_utc: str | None = None
     episode_id: str | None = None
     confirmed: float | None = None
     upright_since: float | None = None
@@ -51,7 +53,9 @@ class FallStateMachine:
         self._last_frame = None
         self._episodes: dict[int, _Episode] = {}
 
-    def update(self, update: DetectionUpdate, timestamp: float) -> tuple[FallTransition, ...]:
+    def update(
+        self, update: DetectionUpdate, timestamp: float, *, captured_at_utc: str | None = None
+    ) -> tuple[FallTransition, ...]:
         """Call for each sampled frame, including frames without candidates."""
         if not update.sampled:
             return ()
@@ -99,11 +103,12 @@ class FallStateMachine:
                     episode.confirmed = timestamp
             elif candidate.onset_observed:
                 episode.onset = timestamp
+                episode.onset_at_utc = captured_at_utc
                 episode.episode_id = uuid4().hex
                 state = "SUSPECTED"
             else:
                 self._episodes.pop(track)
                 state = "NORMAL"
             transitions.append(FallTransition(track, state, timestamp, episode.episode_id,
-                                              episode.onset, candidate))
+                                              episode.onset, candidate, episode.onset_at_utc))
         return tuple(transitions)
