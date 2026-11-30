@@ -74,6 +74,19 @@ class SequenceTests(unittest.TestCase):
         self.assertIn("SUSPECTED", self.feed("lying", 1))
         self.assertIn("CONFIRMED", self.feed("lying", 20))
 
+    def test_fall_during_full_window_warmup(self):
+        self.feed("standing", 12)
+        self.assertFalse(self.detector.buffer.window(1).ready)
+        self.assertIn("SUSPECTED", self.feed("lying", 1))
+        self.assertNotIn("CONFIRMED", self.feed("lying", 19))
+        self.assertEqual(self.feed("lying", 2).count("CONFIRMED"), 1)
+
+    def test_descent_can_precede_the_last_upright_sample(self):
+        self.feed("standing", 35)
+        self.assertNotIn("SUSPECTED", self.feed("sit", 2))
+        self.assertIn("SUSPECTED", self.feed("lying", 1))
+        self.assertEqual(self.feed("lying", 20).count("CONFIRMED"), 1)
+
     def test_no_repeat_and_recovery(self):
         self.assertNotIn("CONFIRMED", self.feed("lying", 50))
         self.feed("standing", 35)
@@ -132,11 +145,11 @@ class SequenceTests(unittest.TestCase):
         self.assertTrue(np.isnan(motion.hip_velocity_norm_s[-1]))
 
     def test_cache_replay_matches_runtime(self):
-        frames = [(i, i / 8, np.full((100, 100, 3), i >= 35, np.uint8)) for i in range(65)]
+        frames = [(i, i / 8, np.full((100, 100, 3), i >= 11, np.uint8)) for i in range(65)]
         estimator = self.estimator
         estimator.estimate = lambda image: [observation("lying" if image[0, 0, 0] else "standing")]
-        intervals = [{"clip_id": "fixture", "label": "fall", "onset_s": 4.25,
-                      "impact_s": 4.375, "end_s": 7.0}]
+        intervals = [{"clip_id": "fixture", "label": "fall", "onset_s": 1.25,
+                      "impact_s": 1.375, "end_s": 7.0}]
 
         class Source:
             fps = 8
@@ -162,7 +175,7 @@ class SequenceTests(unittest.TestCase):
                 extract_clip(clip, estimator, {}, output=output, model_hash="fixture", intervals=intervals)
                 direct = replay_events(self.detector, clip, intervals, {})
             cached = replay_cache(self.detector, clip, intervals, {}, output)
-        self.assertEqual(direct[0], [6.375])
+        self.assertEqual(direct[0], [3.375])
         self.assertEqual(direct[:2], cached[:2])
         self.assertEqual(direct[3], cached[3])
 

@@ -24,7 +24,7 @@ min_valid_window_fraction: 0.8
 
 # Xác nhận bằng dữ liệu hợp lệ sau onset; gap không được cộng vào thời gian.
 # Gap > max_pose_gap_seconds hủy xác nhận đang dở và bắt đầu warmup.
-confirmation_seconds: 2.0
+confirmation_seconds: 0.7
 recovery_seconds: 3.0
 cooldown_seconds: 60
 
@@ -32,11 +32,13 @@ cooldown_seconds: 60
 # Candidate cần onset và ít nhất hai bằng chứng hợp lệ, không chỉ bbox ngang.
 thresholds:
   torso_angle_degrees: 60.0
-  bbox_aspect_ratio: 1.1
+  bbox_aspect_ratio: 0.75
   # Vận tốc hướng xuống, đơn vị chiều cao đứng tham chiếu/giây, không phải m/s.
   hip_descent_velocity: 0.7
   # Biến đổi nhanh trong khoảng thời gian < giá trị này.
   onset_max_seconds: 1.0
+  # Lịch sử tối thiểu để xét onset trong lúc cửa sổ 30 mẫu đang khởi động.
+  min_onset_history_seconds: 0.5
   min_candidate_evidence: 2
 
 # Hai nhánh dùng chung state machine: một sự kiện cho mỗi episode.

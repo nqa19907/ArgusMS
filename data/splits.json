@@ -1,7 +1,31 @@
 {
   "schema_version": 1,
-  "status": "pending_real_data",
   "seed": 42,
-  "val_groups": [],
-  "test_groups": []
+  "val_groups": [
+    "urfd-adl-01",
+    "urfd-adl-02",
+    "urfd-adl-03",
+    "urfd-adl-04",
+    "urfd-adl-05",
+    "urfd-fall-01",
+    "urfd-fall-02",
+    "urfd-fall-03",
+    "urfd-fall-04",
+    "urfd-fall-05",
+    "gmdcsa24-s2",
+    "gmdcsa24-s1"
+  ],
+  "test_groups": [
+    "urfd-adl-06",
+    "urfd-adl-07",
+    "urfd-adl-08",
+    "urfd-adl-09",
+    "urfd-adl-10",
+    "urfd-fall-06",
+    "urfd-fall-07",
+    "urfd-fall-08",
+    "urfd-fall-09",
+    "urfd-fall-10",
+    "gmdcsa24-s3"
+  ]
 }

@@ -3,6 +3,8 @@
 from __future__ import annotations
 
 from collections.abc import Mapping
+from dataclasses import replace
+import math
 from time import perf_counter
 
 import numpy as np
@@ -24,15 +26,23 @@ class RuleScorer:
         self.ratio = float(thresholds.get("bbox_aspect_ratio", 1.1))
         self.velocity = float(thresholds.get("hip_descent_velocity", 0.7))
         self.onset_seconds = float(thresholds.get("onset_max_seconds", 1))
+        self.min_history_seconds = float(thresholds.get("min_onset_history_seconds", 0.5))
         self.minimum = thresholds.get("min_candidate_evidence", 2)
         self.confidence = settings.get("keypoint_confidence", 0.5)
         self.max_gap = settings.get("max_pose_gap_seconds", 0.3)
-        if (not np.isfinite([self.angle, self.ratio, self.velocity, self.onset_seconds]).all()
+        if (not np.isfinite([self.angle, self.ratio, self.velocity, self.onset_seconds,
+                             self.min_history_seconds]).all()
                 or not 0 < self.angle < 90 or min(self.ratio, self.velocity, self.onset_seconds) <= 0
+                or self.min_history_seconds <= 0
                 or self.minimum not in (1, 2, 3)):
             raise ValueError("Invalid fall rule thresholds")
 
     def score(self, window: PoseWindow) -> FallCandidate | None:
+        if not window.ready:
+            # The fixed feature cache keeps the full window. Onset only needs a
+            # short, observed transition on this track, even during warmup.
+            count = min(window.expected_samples, math.ceil(self.min_history_seconds * window.sample_hz) + 1)
+            window = replace(window, samples=window.samples[-count:], expected_samples=count)
         if not window.ready or len(window.samples) < 2:
             return None
         samples = from_pose_window(window)
@@ -52,12 +62,15 @@ class RuleScorer:
         upright = valid & (angle < self.angle / 2) & (ratio < min(1.0, self.ratio))
         onset = descent = False
         if low[-1] and not low[-2]:
-            prior = [
+            invalid = np.flatnonzero(~valid)
+            segment_start = invalid[-1] + 1 if invalid.size else 0
+            # A person can drop rapidly while their torso still looks upright.
+            # Include that part of the same continuous transition in the test.
+            start = next((
                 i for i in np.flatnonzero(upright[:-1])
-                if samples[-1].timestamp - samples[i].timestamp < self.onset_seconds
-            ]
-            if prior and valid[prior[-1]:].all():
-                start = prior[-1]
+                if i >= segment_start and samples[-1].timestamp - samples[i].timestamp < self.onset_seconds
+            ), None)
+            if start is not None:
                 box = samples[start].bbox_xyxy
                 motion = extract_kinematics(
                     samples[start:], reference_height_px=float(box[3] - box[1]),
@@ -125,6 +138,7 @@ class PretrainedDetector:
             )
             if any(candidate.valid_pose for candidate in candidates):
                 state = "READY"
+                warmup = 0
             else:
                 state = "WARMUP" if warmup else "DEGRADED"
         self._latest = DetectionUpdate(
