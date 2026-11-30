@@ -29,6 +29,7 @@ class _Episode:
     episode_id: str | None = None
     confirmed: float | None = None
     upright_since: float | None = None
+    onset_box: tuple[float, float] | None = None
 
 
 class FallStateMachine:
@@ -76,7 +77,13 @@ class FallStateMachine:
         for track in sorted(self._episodes.keys() | candidates.keys()):
             episode = self._episodes.setdefault(track, _Episode())
             candidate = candidates.get(track)
-            if gap or candidate is None or not candidate.valid_pose:
+            box_still_low = False
+            if (episode.onset is not None and episode.confirmed is None and episode.onset_box
+                    and candidate and not candidate.upright and candidate.box_vertical_span):
+                top, height = candidate.box_vertical_span
+                onset_top, onset_height = episode.onset_box
+                box_still_low = top >= onset_top - 0.1 * onset_height and height <= 1.1 * onset_height
+            if gap or candidate is None or not (candidate.valid_pose or box_still_low):
                 if episode.confirmed is None:
                     self._episodes.pop(track)
                 episode.upright_since = None
@@ -93,7 +100,7 @@ class FallStateMachine:
                         state = "NORMAL"
                 else:
                     episode.upright_since = None
-            elif not candidate.low_posture:
+            elif not (candidate.low_posture or box_still_low):
                 self._episodes.pop(track)
                 state = "NORMAL"
             elif episode.onset is not None:
@@ -103,6 +110,7 @@ class FallStateMachine:
                     episode.confirmed = timestamp
             elif candidate.onset_observed:
                 episode.onset = timestamp
+                episode.onset_box = candidate.box_vertical_span
                 episode.onset_at_utc = captured_at_utc
                 episode.episode_id = uuid4().hex
                 state = "SUSPECTED"

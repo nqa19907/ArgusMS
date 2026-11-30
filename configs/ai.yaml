@@ -24,7 +24,7 @@ min_valid_window_fraction: 0.8
 
 # Xác nhận bằng dữ liệu hợp lệ sau onset; gap không được cộng vào thời gian.
 # Gap > max_pose_gap_seconds hủy xác nhận đang dở và bắt đầu warmup.
-confirmation_seconds: 0.7
+confirmation_seconds: 0.1
 recovery_seconds: 3.0
 cooldown_seconds: 60
 

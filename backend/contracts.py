@@ -56,6 +56,7 @@ class FallCandidate:
     low_posture: bool
     reasons: tuple[str, ...] = ()
     upright: bool = field(default=False, repr=False)
+    box_vertical_span: tuple[float, float] | None = field(default=None, repr=False)
 
 
 @dataclass(frozen=True)
@@ -88,6 +89,7 @@ class DetectionUpdate:
             payload.pop(internal)
         for candidate in payload["candidates"]:
             candidate.pop("upright")
+            candidate.pop("box_vertical_span")
             candidate["reasons"] = list(candidate["reasons"])
         payload["candidates"] = list(payload["candidates"])
         return payload

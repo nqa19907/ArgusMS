@@ -81,6 +81,16 @@ class SequenceTests(unittest.TestCase):
         self.assertNotIn("CONFIRMED", self.feed("lying", 19))
         self.assertEqual(self.feed("lying", 2).count("CONFIRMED"), 1)
 
+    def test_shortening_box_can_signal_fall_with_vertical_torso(self):
+        self.feed("standing", 35)
+        pose = replace(observation("sit"), bbox_xyxy=np.array([15, 45, 85, 85]))
+        self.estimator.pose = pose
+        self.clock += 0.1
+        packet = FramePacket("camera", "session", self.frame_id, self.clock, "", self.image)
+        update = self.detector.process(packet)
+        self.assertIn("body_height_drop", update.candidates[0].reasons)
+        self.assertEqual(self.machine.update(update, self.clock)[0].state, "SUSPECTED")
+
     def test_descent_can_precede_the_last_upright_sample(self):
         self.feed("standing", 35)
         self.assertNotIn("SUSPECTED", self.feed("sit", 2))
@@ -119,6 +129,17 @@ class SequenceTests(unittest.TestCase):
         states = self.feed("lying", 50, gap=0.5)
         self.assertIn("UNKNOWN", states)
         self.assertNotIn("CONFIRMED", states)
+
+    def test_same_low_box_can_confirm_after_torso_is_lost(self):
+        self.machine = FallStateMachine({"confirmation_seconds": 0.1})
+        self.feed("standing", 35)
+        self.assertIn("SUSPECTED", self.feed("lying", 1))
+        self.estimator.pose = replace(observation("occluded"), bbox_xyxy=observation("lying").bbox_xyxy)
+        self.clock += 0.1
+        packet = FramePacket("camera", "session", self.frame_id, self.clock, "", self.image)
+        update = self.detector.process(packet)
+        self.assertFalse(update.candidates[0].valid_pose)
+        self.assertEqual(self.machine.update(update, self.clock)[0].state, "CONFIRMED")
 
     def test_missing_joints_cancel_confirmation(self):
         self.feed("standing", 35)
@@ -188,6 +209,7 @@ class SequenceTests(unittest.TestCase):
 class BackendPipelineTests(unittest.TestCase):
     def test_pretrained_confirms_once_with_frame_timestamps(self):
         _, settings = load_settings()
+        settings.confirmation_seconds = 2.0
         self.assertTrue(settings.pose_weights_sha256)
         self.assertEqual(settings.thresholds["torso_angle_degrees"], 60)
         estimator = FakeEstimator()
