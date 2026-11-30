@@ -1,4 +1,3 @@
-import 'dart:async';
 import 'dart:convert';
 
 import 'package:firebase_messaging/firebase_messaging.dart';
@@ -7,81 +6,10 @@ import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
 import 'package:mobile/app_controller.dart';
 import 'package:mobile/fixtures.dart';
-import 'package:mobile/models.dart';
 import 'package:mobile/services/api_client.dart';
-import 'package:mobile/services/device_store.dart';
 import 'package:mobile/services/notification_service.dart';
-import 'package:mobile/services/ws_client.dart';
 
-final savedSession = PairingSession(
-  server: Uri.parse('http://localhost:8000'),
-  deviceId: 'dev-fixture',
-  deviceSecret: 'fixture-not-real',
-  installationId: 'installation-demo',
-);
-
-class MemoryStore extends DeviceStore {
-  PairingSession? value = savedSession;
-  @override
-  Future<PairingSession?> loadPairing() async => value;
-  @override
-  Future<void> savePairing(PairingSession session) async {
-    value = session;
-  }
-
-  @override
-  Future<void> clearPairing() async {
-    value = null;
-  }
-}
-
-class FakeWs extends WsClient {
-  final input = StreamController<JsonMap>.broadcast();
-  final stateInput = StreamController<String>.broadcast();
-  int connections = 0;
-  int stops = 0;
-  @override
-  Stream<JsonMap> get messages => input.stream;
-  @override
-  Stream<String> get states => stateInput.stream;
-  @override
-  void connect(PairingSession session) {
-    connections++;
-  }
-
-  @override
-  void stop() {
-    stops++;
-  }
-
-  @override
-  Future<void> dispose() async {
-    await input.close();
-    await stateInput.close();
-  }
-}
-
-class FakeNotifications extends NotificationService {
-  final input = StreamController<PushMessage>.broadcast();
-  @override
-  Stream<PushMessage> get messages => input.stream;
-  @override
-  Future<void> initialize() async {
-    ready = true;
-  }
-
-  @override
-  Future<void> dispose() async {
-    await input.close();
-    await super.dispose();
-  }
-}
-
-Future<void> flush() async {
-  for (var i = 0; i < 8; i++) {
-    await Future<void>.delayed(Duration.zero);
-  }
-}
+import 'support/fakes.dart';
 
 void main() {
   test(
@@ -95,7 +23,14 @@ void main() {
         notifications: FakeNotifications(),
         api: ApiClient(
           client: MockClient(
-            (_) async => http.Response(jsonEncode(statusFixture()), 200),
+            (request) async => http.Response(
+              jsonEncode(
+                request.url.path == '/api/v1/events'
+                    ? {'schema_version': 1, 'events': [], 'next_cursor': 0}
+                    : statusFixture(),
+              ),
+              200,
+            ),
           ),
         ),
       );
@@ -148,7 +83,14 @@ void main() {
         notifications: push,
         api: ApiClient(
           client: MockClient(
-            (_) async => http.Response(jsonEncode(statusFixture()), 200),
+            (request) async => http.Response(
+              jsonEncode(
+                request.url.path == '/api/v1/events'
+                    ? {'schema_version': 1, 'events': [], 'next_cursor': 0}
+                    : statusFixture(),
+              ),
+              200,
+            ),
           ),
         ),
       );

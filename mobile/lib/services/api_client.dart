@@ -29,6 +29,7 @@ class ApiClient {
     String? secret,
     JsonMap? body,
     bool claim = false,
+    int? expectedStatus,
   }) async {
     try {
       final request = http.Request(method, server.resolve(path));
@@ -56,6 +57,11 @@ class ApiClient {
           _ => 'Backend trả HTTP ${response.statusCode}.',
         };
         throw ApiException(message, statusCode: response.statusCode);
+      }
+      if (expectedStatus != null && response.statusCode != expectedStatus) {
+        throw const FormatException(
+          'Backend trả mã thành công chưa đúng contract API.',
+        );
       }
       if (response.statusCode == 204) return <String, dynamic>{};
       return jsonObject(jsonDecode(utf8.decode(response.bodyBytes)));
@@ -161,6 +167,72 @@ class ApiClient {
       '/api/v1/devices/${Uri.encodeComponent(session.deviceId)}',
       secret: session.deviceSecret,
     );
+  }
+
+  Future<CameraAccepted> configureCamera(
+    PairingSession session,
+    String url,
+    String label,
+  ) async {
+    final cleanUrl = validateRtspUrl(url);
+    final cleanLabel = label.trim();
+    if (cleanLabel.isEmpty || cleanLabel.length > 128) {
+      throw const FormatException('Nhãn camera cần từ 1 đến 128 ký tự.');
+    }
+    final json = await _request(
+      session.server,
+      'PUT',
+      '/api/v1/camera',
+      secret: session.deviceSecret,
+      expectedStatus: 202,
+      body: {'rtsp_url': cleanUrl, 'label': cleanLabel},
+    );
+    return CameraAccepted.fromJson(json);
+  }
+
+  Future<EventPage> listEvents(PairingSession session, {int after = 0}) async {
+    final page = EventPage.fromJson(
+      await _request(
+        session.server,
+        'GET',
+        '/api/v1/events?after=$after&limit=50',
+        secret: session.deviceSecret,
+      ),
+    );
+    if (page.nextCursor < after ||
+        (page.events.isNotEmpty && page.nextCursor <= after) ||
+        page.events.any(
+          (event) => event.installationId != session.installationId,
+        )) {
+      throw const FormatException(
+        'Event page khác installation hoặc cursor không tiến.',
+      );
+    }
+    var previous = after;
+    for (final event in page.events) {
+      final cursor = event.cursor;
+      if (cursor == null || cursor <= previous || cursor > page.nextCursor) {
+        throw const FormatException('Cursor từng event không đúng thứ tự.');
+      }
+      previous = cursor;
+    }
+    if (page.events.isNotEmpty && previous != page.nextCursor) {
+      throw const FormatException('next_cursor không khớp trang sự kiện.');
+    }
+    return page;
+  }
+
+  Future<void> acknowledge(PairingSession session, String eventId) async {
+    final json = await _request(
+      session.server,
+      'POST',
+      '/api/v1/events/${Uri.encodeComponent(eventId)}/ack',
+      secret: session.deviceSecret,
+    );
+    checkSchema(json);
+    if (json['event_id'] != eventId || json['acknowledged'] != true) {
+      throw const FormatException('Backend chưa xác nhận đã xem đúng event.');
+    }
   }
 
   void close() => _client.close();

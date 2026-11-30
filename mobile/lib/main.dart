@@ -1,9 +1,10 @@
 import 'dart:async';
 
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 
 import 'app_controller.dart';
 import 'screens/home_screen.dart';
+import 'screens/alert_screen.dart';
 import 'screens/pair_screen.dart';
 
 void main() {
@@ -57,6 +58,7 @@ class _ArgusAppState extends State<ArgusApp> with WidgetsBindingObserver {
             body: Center(child: CircularProgressIndicator()),
           );
         }
+        if (controller.showAlert) return AlertScreen(controller: controller);
         return controller.hasSession
             ? HomeScreen(controller: controller)
             : PairScreen(controller: controller);

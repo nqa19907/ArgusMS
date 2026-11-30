@@ -10,7 +10,8 @@ JsonMap jsonObject(Object? value) {
 }
 
 void checkSchema(JsonMap json) {
-  if (json['schema_version'] != AppConfig.schemaVersion) {
+  if (json['schema_version'] is! int ||
+      json['schema_version'] != AppConfig.schemaVersion) {
     throw const FormatException(
       'schema_version không tương thích (app hỗ trợ 1).',
     );
@@ -137,6 +138,14 @@ class FallEvent {
     required this.confirmedAt,
     required this.isTest,
     required this.message,
+    this.episodeId,
+    this.modelId,
+    this.occurredAt,
+    this.score,
+    this.scoreKind,
+    this.reasons = const [],
+    this.cursor,
+    this.ackAt,
   });
 
   final String eventId;
@@ -145,6 +154,16 @@ class FallEvent {
   final DateTime confirmedAt;
   final bool isTest;
   final String message;
+  final String? episodeId;
+  final String? modelId;
+  final DateTime? occurredAt;
+  final double? score;
+  final String? scoreKind;
+  final List<String> reasons;
+  final int? cursor;
+  final DateTime? ackAt;
+
+  bool get isMock => modelId?.startsWith('mock') == true;
 
   factory FallEvent.fromJson(JsonMap json) {
     checkSchema(json);
@@ -152,13 +171,56 @@ class FallEvent {
       throw const FormatException('Sai loại sự kiện hoặc is_test.');
     }
     final time = DateTime.tryParse(requiredString(json, 'confirmed_at'));
-    if (time == null) throw const FormatException('confirmed_at không hợp lệ.');
+    if (time == null || !time.isUtc) {
+      throw const FormatException('confirmed_at cần ISO 8601 có múi giờ.');
+    }
+    final score = json['score'];
+    if (score != null && (score is! num || !score.isFinite)) {
+      throw const FormatException('score không hợp lệ.');
+    }
+    final reasons = json['reasons'];
+    if (reasons != null &&
+        (reasons is! List || reasons.any((item) => item is! String))) {
+      throw const FormatException('reasons phải là danh sách chuỗi.');
+    }
+    String? optionalString(String key) {
+      final value = json[key];
+      if (value != null && value is! String) {
+        throw FormatException('Sai kiểu $key.');
+      }
+      return value as String?;
+    }
+
+    DateTime? optionalTime(String key) {
+      final value = optionalString(key);
+      if (value == null) return null;
+      final parsed = DateTime.tryParse(value);
+      if (parsed == null || !parsed.isUtc) {
+        throw FormatException('Sai thời gian $key.');
+      }
+      return parsed;
+    }
+
+    final cursor = json['cursor'];
+    if (cursor != null && (cursor is! int || cursor < 0)) {
+      throw const FormatException('cursor cần số nguyên không âm.');
+    }
     return FallEvent(
       eventId: requiredString(json, 'event_id'),
       installationId: requiredString(json, 'installation_id'),
       cameraId: requiredString(json, 'camera_id'),
       confirmedAt: time,
       isTest: json['is_test'] as bool,
+      episodeId: optionalString('episode_id'),
+      modelId: optionalString('model_id'),
+      occurredAt: optionalTime('occurred_at'),
+      ackAt: optionalTime('ack_at'),
+      score: (score as num?)?.toDouble(),
+      scoreKind: optionalString('score_kind'),
+      reasons: List<String>.unmodifiable(
+        reasons == null ? <String>[] : (reasons as List).cast<String>(),
+      ),
+      cursor: cursor as int?,
       message: json['message'] is String
           ? json['message'] as String
           : (json['is_test'] == true
@@ -178,5 +240,39 @@ class FallEvent {
       'schema_version': 1,
       'is_test': data['is_test'] == 'true',
     });
+  }
+}
+
+class CameraAccepted {
+  const CameraAccepted(this.requestId);
+  final String requestId;
+  factory CameraAccepted.fromJson(JsonMap json) {
+    checkSchema(json);
+    if (json['state'] != 'CONNECTING') {
+      throw const FormatException('Camera response cần CONNECTING.');
+    }
+    return CameraAccepted(requiredString(json, 'request_id'));
+  }
+}
+
+class EventPage {
+  const EventPage(this.events, this.nextCursor);
+  final List<FallEvent> events;
+  final int nextCursor;
+  factory EventPage.fromJson(JsonMap json) {
+    checkSchema(json);
+    final items = json['events'];
+    final cursor = json['next_cursor'];
+    if (items is! List || cursor is! int || cursor < 0) {
+      throw const FormatException(
+        'Danh sách event/cursor không đúng contract.',
+      );
+    }
+    return EventPage(
+      List<FallEvent>.unmodifiable(
+        items.map((item) => FallEvent.fromJson(jsonObject(item))),
+      ),
+      cursor,
+    );
   }
 }

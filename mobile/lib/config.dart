@@ -68,3 +68,22 @@ class PairingLink {
     return PairingLink(server, code, installation);
   }
 }
+
+/// Validate without echoing the private camera URL in errors or logs.
+String validateRtspUrl(String value) {
+  final cleaned = value.trim();
+  final uri = Uri.tryParse(cleaned);
+  if (cleaned.length < 8 ||
+      cleaned.length > 512 ||
+      RegExp(r'[\x00-\x20]').hasMatch(cleaned) ||
+      uri == null ||
+      !['rtsp', 'rtsps'].contains(uri.scheme) ||
+      uri.host.isEmpty ||
+      uri.hasFragment) {
+    throw const FormatException(
+      'URL camera cần dạng rtsp://host:port/path hoặc rtsps://host/path. '
+      'Khoảng trắng và ký tự đặc biệt trong tài khoản/mật khẩu phải được mã hóa URL.',
+    );
+  }
+  return cleaned;
+}

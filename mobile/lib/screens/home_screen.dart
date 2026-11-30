@@ -1,6 +1,8 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 
 import '../app_controller.dart';
+import '../widgets/camera_form.dart';
+import '../widgets/camera_view.dart';
 
 const _cameraLabels = {
   'STOPPED': 'Chưa bật camera',
@@ -17,13 +19,18 @@ const _aiLabels = {
   'ERROR': 'Nhận diện không hoạt động',
 };
 
-class HomeScreen extends StatelessWidget {
+class HomeScreen extends StatefulWidget {
   const HomeScreen({super.key, required this.controller});
   final AppController controller;
+  @override
+  State<HomeScreen> createState() => _HomeScreenState();
+}
 
+class _HomeScreenState extends State<HomeScreen> {
+  bool _showPreview = true;
   @override
   Widget build(BuildContext context) {
-    final app = controller;
+    final app = widget.controller;
     final status = app.status;
     final session = app.pairing;
     final event = app.lastEvent;
@@ -43,6 +50,7 @@ class HomeScreen extends StatelessWidget {
           child: ConstrainedBox(
             constraints: const BoxConstraints(maxWidth: 720),
             child: ListView(
+              key: const PageStorageKey('home'),
               padding: const EdgeInsets.all(20),
               children: [
                 if (app.isDemo)
@@ -88,7 +96,10 @@ class HomeScreen extends StatelessWidget {
                     ),
                     if (status.lastFrameAgeMs != null)
                       Text('Tuổi frame gần nhất: ${status.lastFrameAgeMs} ms'),
-                    const Text('Nhập RTSP và xem hình được bổ sung ở tuần 2.'),
+                    if (app.cameraPending)
+                      const Text(
+                        'Đang chờ camera kết nối sau yêu cầu cấu hình; chưa xác nhận có hình.',
+                      ),
                   ]),
                   _card(context, 'AI', [
                     Text('${_aiLabels[status.aiState]} (${status.aiState})'),
@@ -106,6 +117,55 @@ class HomeScreen extends StatelessWidget {
                       ),
                   ]),
                 ],
+                _card(context, 'Cấu hình camera', [
+                  CameraForm(
+                    busy: app.cameraBusy,
+                    onSubmit: (url, label) async {
+                      await app.configureCamera(url, label);
+                      return app.cameraError == null;
+                    },
+                  ),
+                  if (app.cameraError != null)
+                    Text(
+                      app.cameraError!,
+                      style: TextStyle(
+                        color: Theme.of(context).colorScheme.error,
+                      ),
+                    ),
+                  if (app.cameraNotice != null) Text(app.cameraNotice!),
+                ]),
+                _card(context, 'Hình camera', [
+                  SwitchListTile(
+                    contentPadding: EdgeInsets.zero,
+                    title: const Text('Mở khung xem'),
+                    value: _showPreview,
+                    onChanged: (value) => setState(() => _showPreview = value),
+                  ),
+                  if (app.isDemo)
+                    const Text(
+                      'Demo không tải hình. Ghép backend thật để xem camera.',
+                    )
+                  else if (session != null)
+                    CameraView(
+                      key: ValueKey(
+                        'camera-${app.cameraRevision}-${session.deviceId}',
+                      ),
+                      session: session,
+                      active:
+                          _showPreview &&
+                          app.foreground &&
+                          app.backendOnline &&
+                          !app.cameraBusy &&
+                          !app.cameraPending &&
+                          [
+                            'CONNECTED',
+                            'RECONNECTING',
+                          ].contains(status?.cameraState),
+                      backendFrameAgeMs: status?.lastFrameAgeMs,
+                      statusReceivedAt: app.statusReceivedAt,
+                      onUnauthorized: () => app.previewUnauthorized(),
+                    ),
+                ]),
                 if (!app.isDemo)
                   _card(context, 'Thông báo', [
                     Text(app.notifications.state),
@@ -157,14 +217,30 @@ class HomeScreen extends StatelessWidget {
                       Text('Thời gian: ${event.confirmedAt.toLocal()}'),
                       SelectableText('Event ID: ${event.eventId}'),
                       TextButton(
-                        onPressed: app.dismissEvent,
-                        child: const Text('Đóng thẻ trên app'),
-                      ),
-                      const Text(
-                        'Tuần 1 chỉ hiển thị sự kiện; chưa phát alarm vòng lặp hoặc gửi ack.',
+                        onPressed: () => app.openAlert(event.eventId),
+                        child: const Text('Xem chi tiết cảnh báo'),
                       ),
                     ],
                   ),
+                if (app.alerts.entries.isNotEmpty)
+                  _card(context, 'Sự kiện gần đây', [
+                    for (final entry in app.alerts.entries.take(10))
+                      ListTile(
+                        contentPadding: EdgeInsets.zero,
+                        title: Text(
+                          entry.event.isTest
+                              ? 'Thông báo thử'
+                              : 'Sự kiện nghi ngã',
+                        ),
+                        subtitle: Text(
+                          '${entry.event.cameraId} · ${entry.event.confirmedAt.toLocal()}',
+                        ),
+                        trailing: entry.acknowledged
+                            ? const Icon(Icons.done_all)
+                            : const Icon(Icons.chevron_right),
+                        onTap: () => app.openAlert(entry.event.eventId),
+                      ),
+                  ]),
                 if (app.isDemo) ...[
                   OutlinedButton(
                     onPressed: app.cycleDemo,
@@ -218,7 +294,9 @@ class HomeScreen extends StatelessWidget {
         ],
       ),
     );
-    if (choice != null) await controller.unpair(localOnly: choice == 'local');
+    if (choice != null) {
+      await widget.controller.unpair(localOnly: choice == 'local');
+    }
   }
 
   Widget _card(BuildContext context, String title, List<Widget> children) =>
