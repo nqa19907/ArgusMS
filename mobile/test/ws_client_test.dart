@@ -9,7 +9,7 @@ import 'package:mobile/services/ws_client.dart';
 
 void main() {
   test(
-    'real WS handshake uses Bearer; stop cancels pending reconnect',
+    'WS uses Bearer, reuses the session and cancels pending reconnect on stop',
     () async {
       final server = await HttpServer.bind(InternetAddress.loopbackIPv4, 0);
       var connections = 0;
@@ -26,15 +26,15 @@ void main() {
       final states = <String>[];
       final stateSubscription = ws.states.listen(states.add);
       final next = ws.messages.first;
-      ws.connect(
-        PairingSession(
-          server: Uri.parse('http://127.0.0.1:${server.port}'),
-          deviceId: 'dev-test',
-          deviceSecret: 'fixture-secret',
-          installationId: 'installation-demo',
-        ),
+      final session = PairingSession(
+        server: Uri.parse('http://127.0.0.1:${server.port}'),
+        deviceId: 'dev-test',
+        deviceSecret: 'fixture-secret',
+        installationId: 'installation-demo',
       );
+      ws.connect(session);
       final socket = await accepted.future.timeout(const Duration(seconds: 3));
+      ws.connect(session);
       socket.add(jsonEncode(eventFixture()));
       expect(
         (await next.timeout(const Duration(seconds: 3)))['type'],

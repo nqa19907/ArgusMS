@@ -72,6 +72,7 @@ class AppController extends ChangeNotifier {
   bool _registerAgain = false;
   bool _promptPush = false;
   bool _promptAfterPairing = false;
+  Future<void>? _clearingPairing;
   int _generation = 0;
   int _foregroundGeneration = 0;
   Timer? _poll;
@@ -232,6 +233,7 @@ class AppController extends ChangeNotifier {
     notice = null;
     _changed();
     try {
+      await _clearingPairing;
       final session = await api.pair(PairingLink.parse(linkText));
       try {
         await store.savePairing(session);
@@ -672,7 +674,11 @@ class AppController extends ChangeNotifier {
     }
   }
 
-  Future<void> _clearLocal() async {
+  Future<void> _clearLocal() =>
+      _clearingPairing ??= Future<void>.microtask(_resetPairing)
+          .whenComplete(() => _clearingPairing = null);
+
+  Future<void> _resetPairing() async {
     final session = pairing;
     _generation++;
     _poll?.cancel();

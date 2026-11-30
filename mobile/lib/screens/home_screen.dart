@@ -75,6 +75,12 @@ class _HomeScreenState extends State<HomeScreen> {
                         : 'HTTP: chưa có status mới / mất kết nối',
                   ),
                   Text('WebSocket: ${app.wsState}'),
+                  if (session != null &&
+                      !app.backendOnline &&
+                      (status != null || app.error != null))
+                    const Text(
+                      'Nếu backend chạy trong mạng nội bộ, kết nối lại Wi-Fi của hệ thống để cập nhật trạng thái và xem camera.',
+                    ),
                   if (app.statusReceivedAt != null)
                     Text('Lần nhận status: ${app.statusReceivedAt!.toLocal()}'),
                   if (!app.backendOnline && status != null && !app.isDemo)

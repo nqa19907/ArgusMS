@@ -19,7 +19,11 @@ class WsClient {
   bool _disposed = false;
 
   void connect(PairingSession session) {
-    if (_disposed) return;
+    if (_disposed ||
+        (_session?.server == session.server &&
+            _session?.deviceSecret == session.deviceSecret)) {
+      return;
+    }
     stop();
     _session = session;
     _attempt = 0;
@@ -60,6 +64,7 @@ class WsClient {
       onDone: () {
         if (generation != _generation || _disposed) return;
         if (channel.closeCode == 1008) {
+          stop();
           _states.add('Khóa bị từ chối');
           return;
         }
@@ -89,10 +94,10 @@ class WsClient {
     final seconds = delays[_attempt.clamp(0, delays.length - 1)];
     _attempt++;
     _states.add('Nối lại sau $seconds giây');
-    _retry = Timer(Duration(seconds: seconds), () async {
-      await _subscription?.cancel();
-      unawaited(_channel?.sink.close() ?? Future<void>.value());
-      if (generation == _generation && !_disposed) unawaited(_open(generation));
+    _retry = Timer(Duration(seconds: seconds), () {
+      if (generation != _generation || _disposed) return;
+      _disconnect();
+      unawaited(_open(generation));
     });
   }
 
@@ -101,6 +106,10 @@ class WsClient {
     _session = null;
     _retry?.cancel();
     _retry = null;
+    _disconnect();
+  }
+
+  void _disconnect() {
     unawaited(_subscription?.cancel() ?? Future<void>.value());
     _subscription = null;
     unawaited(_channel?.sink.close() ?? Future<void>.value());
