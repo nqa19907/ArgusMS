@@ -56,7 +56,8 @@ class FcmSender:
             if is_test
             else "Có sự kiện nghi ngã cần kiểm tra. Mở ứng dụng để xem."
         )
-        channel_id = "fall_alerts_v1" if sound_enabled else "fall_silent_v1"
+        # Earlier Android clients already created fall_alerts_v1 with default sound.
+        channel_id = "fall_alerts_v2" if sound_enabled else "fall_silent_v1"
 
         msg = messaging.Message(
             token=push_token,
@@ -75,6 +76,7 @@ class FcmSender:
                 ttl=timedelta(seconds=60),
                 notification=messaging.AndroidNotification(
                     channel_id=channel_id,
+                    sound="fall_alarm" if sound_enabled else None,
                     tag=str(event_payload["event_id"]),
                 ),
             ),
