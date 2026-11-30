@@ -38,3 +38,23 @@ def test_read_failure_triggers_new_session():
     assert len(sessions) >= 2
     assert sessions[0] != sessions[1]
     assert reader.get_status()["state"] == "STOPPED"
+
+def test_ffmpeg_rtsp_open_uses_only_supported_timeout_parameters(monkeypatch):
+    import cv2
+
+    opened = object()
+    args = []
+
+    def open_capture(*values):
+        args.extend(values)
+        return opened
+
+    monkeypatch.setenv("OPENCV_FFMPEG_CAPTURE_OPTIONS", "")
+    monkeypatch.setattr(cv2, "VideoCapture", open_capture)
+    reader = CameraReader("cam", open_timeout_ms=500, read_timeout_ms=700)
+    url = "rtsp://fixture.invalid/test"
+    assert reader._open_capture(url) is opened
+    assert args == [url, cv2.CAP_FFMPEG, [
+        cv2.CAP_PROP_OPEN_TIMEOUT_MSEC, 500,
+        cv2.CAP_PROP_READ_TIMEOUT_MSEC, 700,
+    ]]

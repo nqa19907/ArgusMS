@@ -59,7 +59,7 @@ async def get_status(
     return {
         "schema_version": 1,
         "installation_id": storage.get_installation_id(),
-        "camera": pipeline.reader.get_status(),
+        "camera": pipeline.get_camera_status(),
         "ai": pipeline.get_ai_status(),
         "notifications": {
             "configured": fcm_sender.is_configured and storage.has_configured_push_device(),

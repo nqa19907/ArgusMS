@@ -37,7 +37,7 @@ async def get_preview(
     _device: DeviceContext = Depends(require_device),
 ) -> Response:
     pipeline = request.app.state.pipeline
-    cam_status = pipeline.reader.get_status()
+    cam_status = pipeline.get_camera_status()
     jpeg_bytes, _ = pipeline.latest_jpeg.get()
     if jpeg_bytes is None or cam_status["state"] not in ("CONNECTED", "RECONNECTING"):
         raise HTTPException(

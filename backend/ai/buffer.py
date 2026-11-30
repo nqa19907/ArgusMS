@@ -42,14 +42,27 @@ class PoseWindow:
     samples: tuple[PoseSample, ...]
     expected_samples: int
     min_valid_fraction: float
+    sample_hz: float = 10
 
     @property
     def valid_fraction(self) -> float:
         return sum(sample.valid for sample in self.samples) / self.expected_samples
 
     @property
+    def required_valid_samples(self) -> int:
+        return math.ceil(self.expected_samples * self.min_valid_fraction - 1e-9)
+
+    @property
+    def warmup_remaining(self) -> int:
+        # Allow half a tick for timestamp phase while keeping the nominal window span.
+        span = self.samples[-1].timestamp - self.samples[0].timestamp if self.samples else 0.0
+        time_ticks = math.ceil(self.expected_samples - 1.5 - span * self.sample_hz - 1e-9)
+        return max(0, time_ticks, self.required_valid_samples - len(self.samples))
+
+    @property
     def ready(self) -> bool:
-        return len(self.samples) == self.expected_samples and self.valid_fraction >= self.min_valid_fraction
+        return (self.warmup_remaining == 0
+                and sum(sample.valid for sample in self.samples) >= self.required_valid_samples)
 
 
 class PoseBuffer:
@@ -143,7 +156,7 @@ class PoseBuffer:
             return None
         return PoseWindow(*self._session, track_id, self._segments[track_id],
                           tuple(self._tracks[track_id]), self.window_samples,
-                          self.min_valid_window_fraction)
+                          self.min_valid_window_fraction, self.sample_hz)
 
     @property
     def track_ids(self) -> tuple[int, ...]:

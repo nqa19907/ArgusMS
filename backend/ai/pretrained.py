@@ -39,7 +39,7 @@ class RuleScorer:
         try:
             normalized = normalize_window(
                 samples, confidence_threshold=self.confidence, max_gap_seconds=self.max_gap,
-                min_valid_fraction=window.min_valid_fraction, window_samples=window.expected_samples,
+                min_valid_fraction=window.required_valid_samples / len(samples), window_samples=len(samples),
             )
         except InvalidPoseWindow:
             return None
@@ -119,8 +119,10 @@ class PretrainedDetector:
                 candidate for window in windows
                 if window is not None and (candidate := self.scorer.score(window)) is not None
             )
-            available = max((len(window.samples) for window in windows if window is not None), default=0)
-            warmup = 0 if candidates else self.buffer.window_samples - available
+            warmup = min(
+                (window.warmup_remaining for window in windows if window is not None),
+                default=self.buffer.window_samples,
+            )
             if any(candidate.valid_pose for candidate in candidates):
                 state = "READY"
             else:

@@ -103,7 +103,8 @@ def replay_cache(detector, record, intervals, settings, path):
                 history.append(PoseSample(int(frame), timestamp, int(heights[row]), pose, int(widths[row])))
                 while history[0].timestamp < starts[row]:
                     history.popleft()
-                window = PoseWindow(camera, clip, track, segment, tuple(history), expected, minimum)
+                window = PoseWindow(camera, clip, track, segment, tuple(history), expected, minimum,
+                                    detector.buffer.sample_hz)
                 candidate = detector.scorer.score(window)
                 if candidate is not None:
                     candidates.append(candidate)

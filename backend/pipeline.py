@@ -46,6 +46,9 @@ class Pipeline:
         self.reader._on_session_reset = self.reset_session
         self._source_session: str | None = None
         self._source_generation = 0
+        self._camera_command: str | None = None
+        self._camera_in_progress: str | None = None
+        self._fall_state = "WARMUP"
         self._processed_generation = 0
 
         self._ai_state = self._initial_ai_state()
@@ -68,37 +71,58 @@ class Pipeline:
             self._thread.start()
         source = initial_source or self.app_settings.rtsp_url
         if source:
-            self.reader.start(source)
+            self.switch_camera(source)
 
     def stop(self) -> None:
         self._stop_event.set()
-        self.reader.stop()
-        if self._thread is not None and self._thread.is_alive():
-            self._thread.join(timeout=3.0)
-        if self._thread is None and self._detector is not None:
-            self._detector.close()
-        self._thread = None
+        self.reader.latest_frame.clear()
+        if self._thread is not None:
+            timeout = max(self.reader.open_timeout_ms, self.reader.read_timeout_ms) / 1000 + 3
+            self._thread.join(timeout=timeout)
+            if not self._thread.is_alive():
+                self._thread = None
+        else:
+            self.reader.stop()
+            if self._detector is not None:
+                self._detector.close()
         self.latest_jpeg.clear()
 
     def switch_camera(self, new_url: str, camera_label: str = "") -> None:
-        self.reset_session()
-        self.reader.start(new_url)
+        self._queue_camera(new_url)
 
     def stop_camera(self) -> None:
-        self.reader.stop()
-        self.reset_session()
-        self.latest_jpeg.clear()
+        self._queue_camera("")
+
+    def _queue_camera(self, source: str) -> None:
+        with self._lock:
+            self._camera_command = source
+            self._reset_session_locked("")
+        self.reader.latest_frame.clear()
+        self._broadcast_ai_status()
 
     def reset_session(self, stream_session_id: str = "") -> None:
         with self._lock:
-            self._source_session = stream_session_id
-            self._source_generation += 1
-            self._fps_timestamps.clear()
-            self._ai_state = self._initial_ai_state()
-            self._last_inference_ms = 0.0
-            self._warmup_remaining = self.ai_settings.window_samples if self._ai_state == "WARMUP" else 0
-            self._last_jpeg_mono = 0.0
-            self.latest_jpeg.clear()
+            self._reset_session_locked(stream_session_id)
+        self._broadcast_ai_status()
+
+    def _reset_session_locked(self, stream_session_id: str) -> None:
+        self._source_session = stream_session_id
+        self._source_generation += 1
+        self._fps_timestamps.clear()
+        self._ai_state = self._initial_ai_state()
+        self._fall_state = "WARMUP" if self._ai_state == "WARMUP" else "UNKNOWN"
+        self._last_inference_ms = 0.0
+        self._warmup_remaining = self.ai_settings.window_samples if self._ai_state == "WARMUP" else 0
+        self._last_jpeg_mono = 0.0
+        self.latest_jpeg.clear()
+
+    def get_camera_status(self) -> dict:
+        with self._lock:
+            pending = self._camera_command if self._camera_command is not None else self._camera_in_progress
+            if pending is not None:
+                return {"id": self.reader.camera_id, "state": "CONNECTING" if pending else "STOPPED",
+                        "last_frame_age_ms": None, "reconnect_attempts": 0}
+        return self.reader.get_status()
 
     def get_ai_status(self) -> dict:
         with self._lock:
@@ -113,6 +137,7 @@ class Pipeline:
 
             return {
                 "state": self._ai_state,
+                "fall_state": self._fall_state,
                 "mode": self.ai_settings.mode,
                 "model_id": self._model_id,
                 "processed_fps": fps,
@@ -122,7 +147,9 @@ class Pipeline:
 
     def _process_packet(self, packet: FramePacket) -> None:
         with self._lock:
-            if self._source_session is not None and self._source_session != packet.stream_session_id:
+            if self._camera_command is not None or (
+                self._source_session is not None and self._source_session != packet.stream_session_id
+            ):
                 return
             generation = self._source_generation
 
@@ -163,10 +190,16 @@ class Pipeline:
                 update, packet.captured_mono, captured_at_utc=packet.captured_at_utc,
             )
 
-        if state_changed and self._on_status_broadcast is not None:
-            self._on_status_broadcast(
-                {"schema_version": SCHEMA_VERSION, "type": "ai.status", "ai": self.get_ai_status()}
-            )
+            if update.sampled:
+                states = {item.state for item in transitions}
+                fallback = "WARMUP" if update.ai_state == "WARMUP" else "UNKNOWN"
+                order = ("CONFIRMED", "SUSPECTED", "RECOVERY", "LATCHED", "NORMAL", "UNKNOWN")
+                fall_state = next((state for state in order if state in states), fallback)
+                state_changed |= self._fall_state != fall_state
+                self._fall_state = fall_state
+
+        if state_changed:
+            self._broadcast_ai_status()
         for transition in transitions:
             candidate = transition.candidate
             if transition.just_confirmed and candidate is not None and transition.episode_id is not None:
@@ -185,10 +218,33 @@ class Pipeline:
                     reasons=candidate.reasons,
                 ))
 
+    def _broadcast_ai_status(self) -> None:
+        if self._on_status_broadcast is not None:
+            self._on_status_broadcast(
+                {"schema_version": SCHEMA_VERSION, "type": "ai.status", "ai": self.get_ai_status()}
+            )
+
+    def _apply_camera_command(self) -> None:
+        with self._lock:
+            source = self._camera_command
+            if source is None:
+                return
+            self._camera_command = None
+            self._camera_in_progress = source
+        try:
+            if source:
+                self.reader.start(source)
+            else:
+                self.reader.stop()
+        finally:
+            with self._lock:
+                self._camera_in_progress = None
+
     def _infer_loop(self) -> None:
         last_seq = 0
         try:
             while not self._stop_event.is_set():
+                self._apply_camera_command()
                 packet, seq = self.reader.latest_frame.wait_newer(last_seq, timeout=0.3)
                 last_seq = seq
                 if packet is not None:
@@ -199,5 +255,6 @@ class Pipeline:
                         with self._lock:
                             self._ai_state = "ERROR"
         finally:
+            self.reader.stop()
             if self._detector is not None:
                 self._detector.close()

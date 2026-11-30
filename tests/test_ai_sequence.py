@@ -81,6 +81,25 @@ class SequenceTests(unittest.TestCase):
         self.assertIn("RECOVERY", self.feed("standing", 31))
         self.assertEqual(self.feed("lying", 22).count("CONFIRMED"), 1)
 
+    def test_pretrained_confirms_at_eight_and_nine_fps(self):
+        for fps in (8, 9):
+            with self.subTest(fps=fps):
+                estimator = FakeEstimator()
+                detector = PretrainedDetector(estimator, {}, "fixture")
+                machine = FallStateMachine()
+                confirmed = []
+                for i in range(8 * fps):
+                    timestamp = i / fps
+                    estimator.pose = observation("standing" if timestamp < 4 else "lying")
+                    update = detector.process(FramePacket(
+                        "camera", "session", i, timestamp, "", self.image,
+                    ))
+                    confirmed.extend(t for t in machine.update(update, timestamp) if t.just_confirmed)
+                self.assertEqual(update.ai_state, "READY")
+                self.assertEqual(update.warmup_remaining_samples, 0)
+                self.assertEqual(len(confirmed), 1)
+                self.assertAlmostEqual(confirmed[0].timestamp, 6.0)
+
     def test_gap_resets(self):
         self.feed("standing", 35)
         self.assertIn("SUSPECTED", self.feed("lying", 15))
@@ -113,14 +132,14 @@ class SequenceTests(unittest.TestCase):
         self.assertTrue(np.isnan(motion.hip_velocity_norm_s[-1]))
 
     def test_cache_replay_matches_runtime(self):
-        frames = [(i, i / 10, np.full((100, 100, 3), i >= 35, np.uint8)) for i in range(65)]
+        frames = [(i, i / 8, np.full((100, 100, 3), i >= 35, np.uint8)) for i in range(65)]
         estimator = self.estimator
         estimator.estimate = lambda image: [observation("lying" if image[0, 0, 0] else "standing")]
-        intervals = [{"clip_id": "fixture", "label": "fall", "onset_s": 3.4,
-                      "impact_s": 3.5, "end_s": 6.0}]
+        intervals = [{"clip_id": "fixture", "label": "fall", "onset_s": 4.25,
+                      "impact_s": 4.375, "end_s": 7.0}]
 
         class Source:
-            fps = 10
+            fps = 8
 
             def __init__(self, *args, **kwargs):
                 pass
@@ -138,12 +157,12 @@ class SequenceTests(unittest.TestCase):
             source = Path(folder) / "source"
             source.touch()
             output = Path(folder) / "fixture.npz"
-            clip = {"clip_id": "fixture", "path": str(source), "camera_id": "cam", "fps": "10"}
+            clip = {"clip_id": "fixture", "path": str(source), "camera_id": "cam", "fps": "8"}
             with patch("evaluation.extract.FrameSource", Source), patch("evaluation.evaluate.FrameSource", Source):
                 extract_clip(clip, estimator, {}, output=output, model_hash="fixture", intervals=intervals)
                 direct = replay_events(self.detector, clip, intervals, {})
             cached = replay_cache(self.detector, clip, intervals, {}, output)
-        self.assertEqual(direct[0], [5.5])
+        self.assertEqual(direct[0], [6.375])
         self.assertEqual(direct[:2], cached[:2])
         self.assertEqual(direct[3], cached[3])
 
@@ -180,7 +199,11 @@ class BackendPipelineTests(unittest.TestCase):
             self.assertEqual(event.confirmed_at_utc, "2026-11-25T02:00:05.5Z")
             self.assertTrue(event.episode_id)
             self.assertEqual(pipeline.get_ai_status()["state"], "READY")
-            self.assertEqual(status.call_args.args[0]["type"], "ai.status")
+            states = [call.args[0]["ai"]["fall_state"] for call in status.call_args_list
+                      if call.args[0]["type"] == "ai.status"]
+            self.assertIn("SUSPECTED", states)
+            self.assertIn("CONFIRMED", states)
+            self.assertLess(states.index("SUSPECTED"), states.index("CONFIRMED"))
         finally:
             pipeline.stop()
 

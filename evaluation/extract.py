@@ -219,7 +219,7 @@ def extract_clip(record: Mapping, estimator, settings: Mapping, *, output: Path,
     source_path = project_path(record["path"])
     intervals = [dict(row) for row in intervals if row["clip_id"] == record["clip_id"]]
     pose_settings = {key: value for key, value in settings.items() if key != "thresholds"}
-    metadata = {"schema_version": 1, "feature_version": FEATURE_VERSION,
+    metadata = {"schema_version": 2, "feature_version": FEATURE_VERSION,
                 "input_dim": INPUT_DIM, "pose_schema": "COCO17",
                 "clip": dict(record), "settings": pose_settings,
                 "source_sha256": artifact_hash(source_path), "model_sha256": model_hash,
@@ -260,8 +260,8 @@ def extract_clip(record: Mapping, estimator, settings: Mapping, *, output: Path,
                         "segment_ids": window.segment_id if window else 0,
                         "features": features[-1], "validity": validity[-1],
                         "labels": label_at(timestamp, intervals),
-                        "window_ready": bool(window and window.ready and validity[:, 52].mean()
-                                             >= window.min_valid_fraction),
+                        "window_ready": bool(window and window.ready and validity[:, 52].sum()
+                                             >= window.required_valid_samples),
                         "window_start": window.samples[0].timestamp if window else timestamp,
                         "keypoints": pose.keypoints if pose else np.full((17, 3), np.nan, np.float32),
                         "valid_keypoints": pose.valid_keypoints if pose else np.zeros(17, bool),

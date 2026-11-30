@@ -57,6 +57,8 @@ class CameraReader:
     def start(self, source_url: str) -> None:
         with self._switch_lock:
             self.stop()
+            if self._thread is not None:
+                return
             self._source_url = source_url.strip()
             if not self._source_url:
                 with self._lock:
@@ -74,7 +76,12 @@ class CameraReader:
         self._stop_event.set()
         thread = self._thread
         if thread is not None and thread.is_alive():
-            thread.join(timeout=(self.read_timeout_ms / 1000.0) + 2.0)
+            thread.join(timeout=max(self.open_timeout_ms, self.read_timeout_ms) / 1000.0 + 2.0)
+            if thread.is_alive():
+                with self._lock:
+                    self._state = "ERROR"
+                self.latest_frame.clear()
+                return
         self._thread = None
         self.latest_frame.clear()
         with self._lock:
@@ -113,8 +120,6 @@ class CameraReader:
                 int(self.open_timeout_ms),
                 cv2.CAP_PROP_READ_TIMEOUT_MSEC,
                 int(self.read_timeout_ms),
-                cv2.CAP_PROP_BUFFERSIZE,
-                1,
             ]
             return cv2.VideoCapture(source_url, cv2.CAP_FFMPEG, params)
 
@@ -157,6 +162,8 @@ class CameraReader:
                     self._reconnect_attempts = 0
 
             ok, frame = cap.read()
+            if self._stop_event.is_set():
+                break
             if not ok or frame is None or frame.size == 0:
                 cap.release()
                 cap = None
