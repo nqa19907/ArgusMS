@@ -2,12 +2,14 @@ import 'package:material_ui/material_ui.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:mobile/app_controller.dart';
 import 'package:mobile/main.dart';
+import 'package:mobile/services/alert_coordinator.dart';
 
 void main() {
   testWidgets('offline demo is labeled and camera/AI states stay separate', (
     tester,
   ) async {
-    final controller = AppController()..loading = false;
+    final controller = AppController(alerts: AlertCoordinator())
+      ..loading = false;
     await tester.pumpWidget(
       ArgusApp(controller: controller, initialize: false),
     );

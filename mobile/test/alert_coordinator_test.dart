@@ -5,17 +5,12 @@ import 'package:mobile/fixtures.dart';
 import 'package:mobile/models.dart';
 import 'package:mobile/services/alert_coordinator.dart';
 
-class StopSpy implements AlarmControl {
-  int stops = 0;
-  @override
-  void stop() {
-    stops++;
-  }
-}
+import 'support/fakes.dart';
 
 void main() {
   test('WS repeated three times + FCM same ID creates only one alert', () {
-    final alerts = AlertCoordinator()..reset('installation-demo');
+    final alarm = FakeAlarm();
+    final alerts = AlertCoordinator(alarm: alarm)..reset('installation-demo');
     final event = FallEvent.fromJson(eventFixture());
     expect(alerts.handleEvent(event, 'WS', foreground: true), true);
     alerts.closeDetail();
@@ -26,12 +21,21 @@ void main() {
     expect(alerts.detailOpen, false);
     alerts.handleEvent(event, 'FCM tap', foreground: true, opened: true);
     expect(alerts.detailOpen, true);
+    expect(alarm.played, [event.eventId]);
+    final next = FallEvent.fromJson({
+      ...eventFixture(),
+      'event_id': 'evt-next',
+    });
+    alerts.handleEvent(next, 'FCM', foreground: true);
+    alerts.handleEvent(next, 'WS', foreground: true);
+    expect(alarm.played, [event.eventId, next.eventId]);
     alerts.dispose();
   });
   test(
     'wrong installation ignored; REST replay stays in history without popup',
     () {
-      final alerts = AlertCoordinator()..reset('installation-demo');
+      final alarm = FakeAlarm();
+      final alerts = AlertCoordinator(alarm: alarm)..reset('installation-demo');
       final event = eventFixture();
       expect(
         alerts.handleEvent(
@@ -49,13 +53,14 @@ void main() {
       );
       expect(alerts.entries.length, 1);
       expect(alerts.detailOpen, false);
+      expect(alarm.played, isEmpty);
       alerts.dispose();
     },
   );
   test(
     'ack stops sound and marks seen BEFORE network; pending can retry',
     () async {
-      final alarm = StopSpy();
+      final alarm = FakeAlarm();
       final alerts = AlertCoordinator(alarm: alarm)..reset('installation-demo');
       final event = FallEvent.fromJson(eventFixture());
       alerts.handleEvent(event, 'WS', foreground: true);
@@ -64,7 +69,7 @@ void main() {
       expect(alerts.selected!.seen, true);
       expect(alerts.selected!.silenced, true);
       expect(alerts.selected!.ackState, AckState.sending);
-      expect(alarm.stops, 2);
+      expect(alarm.stops, 1);
       final fails = expectLater(operation, throwsStateError);
       network.completeError(StateError('offline'));
       await fails;
@@ -101,4 +106,35 @@ void main() {
       alerts.dispose();
     },
   );
+  test('mute stops the player and suppresses the next alarm', () {
+    final alarm = FakeAlarm();
+    final alerts = AlertCoordinator(alarm: alarm)..reset('installation-demo');
+    alerts.handleEvent(
+      FallEvent.fromJson(eventFixture()),
+      'WS',
+      foreground: true,
+    );
+    alerts.setSoundEnabled(false);
+    expect(alarm.stops, 1);
+    final next = FallEvent.fromJson({
+      ...eventFixture(),
+      'event_id': 'evt-muted',
+    });
+    alerts.handleEvent(next, 'FCM', foreground: true);
+    expect(alerts.selected?.event.eventId, next.eventId);
+    expect(alarm.played, hasLength(1));
+    alerts.dispose();
+  });
+  test('a fresh event arriving via REST first can still alert once via a live source', () {
+    final alarm = FakeAlarm();
+    final alerts = AlertCoordinator(alarm: alarm)..reset('installation-demo');
+    final event = FallEvent.fromJson(eventFixture());
+    alerts.handleEvent(event, 'REST', foreground: true, replay: true);
+    expect(alarm.played, isEmpty);
+    alerts.handleEvent(event, 'FCM', foreground: true);
+    alerts.handleEvent(event, 'WS', foreground: true);
+    expect(alarm.played, [event.eventId]);
+    expect(alerts.selected?.source, 'FCM');
+    alerts.dispose();
+  });
 }

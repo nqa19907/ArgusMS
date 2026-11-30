@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:firebase_core/firebase_core.dart';
 import 'package:firebase_messaging/firebase_messaging.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_local_notifications/flutter_local_notifications.dart';
 
 import '../firebase_options.dart';
@@ -13,6 +14,7 @@ class PushMessage {
 }
 
 class NotificationService {
+  static const _settings = MethodChannel('argusms/notifications');
   final _messages = StreamController<PushMessage>.broadcast();
   final _tokens = StreamController<String>.broadcast();
   final _notices = StreamController<String>.broadcast();
@@ -26,6 +28,7 @@ class NotificationService {
   bool allowed = false;
   String state = 'Chưa khởi tạo';
   String? _token;
+  Future<void>? _initialization;
   bool _disposed = false;
 
   void _notice(String message) {
@@ -33,7 +36,9 @@ class NotificationService {
     if (!_disposed) _notices.add(message);
   }
 
-  Future<void> initialize() async {
+  Future<void> initialize() => _initialization ??= _initialize();
+
+  Future<void> _initialize() async {
     try {
       await Firebase.initializeApp(
         options: DefaultFirebaseOptions.currentPlatform,
@@ -53,8 +58,7 @@ class NotificationService {
           if (!_disposed) _messages.add(PushMessage(message, opened: true));
         }),
       );
-      // SV2 uses messaging.Message(token=...), so this week-1 adapter uses
-      // registration tokens. Do not pass a Firebase Installation ID as token.
+      // Match the registration token accepted by the backend FCM sender.
       _subscriptions.add(
         // ignore: deprecated_member_use
         messaging.onTokenRefresh.listen(
@@ -67,18 +71,8 @@ class NotificationService {
           },
         ),
       );
-      final settings = await messaging.getNotificationSettings().timeout(
-        const Duration(seconds: 5),
-      );
-      allowed =
-          settings.authorizationStatus == AuthorizationStatus.authorized ||
-          settings.authorizationStatus == AuthorizationStatus.provisional;
       ready = true;
-      _notice(
-        allowed
-            ? 'Firebase sẵn sàng; cần đăng ký endpoint với backend.'
-            : 'Firebase sẵn sàng; chưa có quyền hiển thị thông báo.',
-      );
+      await refreshPermission();
       final initial = await messaging.getInitialMessage().timeout(
         const Duration(seconds: 5),
       );
@@ -102,12 +96,17 @@ class NotificationService {
         description: 'Smoke test tuần 1',
         importance: Importance.high,
       ),
-      // Existing SV2 IDs: default sound only in week 1. Custom sound in week 3
-      // requires NEW versioned IDs in BOTH Android client and backend sender.
+      // Android retains channel sound settings after app upgrades.
       AndroidNotificationChannel(
         'fall_alerts_v1',
-        'Cảnh báo (âm mặc định)',
+        'Cảnh báo (tương thích phiên bản cũ)',
         importance: Importance.high,
+      ),
+      AndroidNotificationChannel(
+        'fall_alerts_v2',
+        'Cảnh báo có âm thanh',
+        importance: Importance.high,
+        sound: RawResourceAndroidNotificationSound('fall_alarm'),
       ),
       AndroidNotificationChannel(
         'fall_silent_v1',
@@ -121,36 +120,61 @@ class NotificationService {
     }
   }
 
-  Future<String> requestEndpoint() async {
+  Future<void> refreshPermission() async {
+    final messaging = _messaging;
+    if (messaging == null || _disposed) return;
+    _updatePermission(
+      await messaging.getNotificationSettings().timeout(
+        const Duration(seconds: 5),
+      ),
+    );
+  }
+
+  void _updatePermission(NotificationSettings settings) {
+    allowed =
+        settings.authorizationStatus == AuthorizationStatus.authorized ||
+        settings.authorizationStatus == AuthorizationStatus.provisional;
+    _notice(
+      allowed
+          ? 'Android đã cho phép thông báo.'
+          : 'Quyền thông báo Android đang tắt.',
+    );
+  }
+
+  Future<String?> requestEndpoint({bool prompt = true}) async {
     final messaging = _messaging;
     if (!ready || messaging == null) {
       throw StateError(
         'Firebase chưa sẵn sàng. Kiểm tra cấu hình, mạng và Google Play.',
       );
     }
-    final settings = await messaging.requestPermission(
-      alert: true,
-      badge: true,
-      sound: true,
-    );
-    allowed =
-        settings.authorizationStatus == AuthorizationStatus.authorized ||
-        settings.authorizationStatus == AuthorizationStatus.provisional;
-    if (!allowed) {
-      _notice(
-        'Quyền thông báo bị từ chối. Có thể bật trong Android Settings → Apps → ArgusMS.',
+    if (prompt) {
+      _updatePermission(
+        await messaging.requestPermission(
+          alert: true,
+          badge: true,
+          sound: true,
+        ),
       );
-      throw StateError('Chưa có quyền hiển thị thông báo.');
+    } else {
+      await refreshPermission();
     }
+    if (!allowed || _disposed) return null;
+    if (!prompt && _token != null) return _token;
+
+    final previousToken = _token;
     // ignore: deprecated_member_use
     final token = await messaging.getToken().timeout(
       const Duration(seconds: 15),
     );
+    // A refresh broadcast may have supplied a newer token during getToken().
+    if (_token != previousToken) return _token;
     if (token == null || token.isEmpty) throw StateError('FCM chưa cấp token.');
     _token = token;
-    _notice('Đã có endpoint; đang đồng bộ backend.');
     return token;
   }
+
+  Future<void> openSettings() => _settings.invokeMethod<void>('openSettings');
 
   String? get cachedEndpoint => _token;
 

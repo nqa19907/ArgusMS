@@ -36,7 +36,8 @@ class _ArgusAppState extends State<ArgusApp> with WidgetsBindingObserver {
   void didChangeAppLifecycleState(AppLifecycleState state) {
     // Permission dialogs may cause inactive. Pause only on actual background.
     if (state == AppLifecycleState.resumed) controller.setForeground(true);
-    if (state == AppLifecycleState.paused ||
+    if (state == AppLifecycleState.hidden ||
+        state == AppLifecycleState.paused ||
         state == AppLifecycleState.detached) {
       controller.setForeground(false);
     }

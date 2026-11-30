@@ -60,6 +60,10 @@ class _HomeScreenState extends State<HomeScreen> {
                   ),
                 if (app.error != null)
                   _banner(context, app.error!, error: true),
+                if (app.pushEventNotice != null)
+                  _banner(context, app.pushEventNotice!),
+                if (app.alertStorageError != null)
+                  _banner(context, app.alertStorageError!, error: true),
                 if (app.notice != null) _banner(context, app.notice!),
                 _card(context, 'Kết nối', [
                   if (session != null) Text('Backend: ${session.server}'),
@@ -166,16 +170,22 @@ class _HomeScreenState extends State<HomeScreen> {
                       onUnauthorized: () => app.previewUnauthorized(),
                     ),
                 ]),
-                if (!app.isDemo)
-                  _card(context, 'Thông báo', [
+                _card(context, 'Thông báo', [
+                  SwitchListTile(
+                    contentPadding: EdgeInsets.zero,
+                    title: const Text('Âm thanh cảnh báo'),
+                    value: app.soundEnabled,
+                    onChanged: app.setSoundEnabled,
+                  ),
+                  if (!app.isDemo) ...[
                     Text(app.notifications.state),
                     if (app.pushError != null) Text(app.pushError!),
                     Text('FCM đã nhận khi app mở: ${app.foregroundPushCount}'),
                     Text('Lần mở từ notification: ${app.openedPushCount}'),
                     Text(
                       app.pushSynced
-                          ? 'Endpoint: backend đã xác nhận lưu'
-                          : 'Endpoint: chưa đồng bộ backend',
+                          ? 'Backend đã lưu cài đặt âm thanh cho thông báo nền.'
+                          : 'Đang dùng cài đặt âm thanh trên app. Thông báo nền còn chờ đồng bộ với backend.',
                     ),
                     if (status != null)
                       Text('Lần gửi của backend: ${status.lastSendState}'),
@@ -199,11 +209,12 @@ class _HomeScreenState extends State<HomeScreen> {
                           : () => app.sendTest(),
                       child: const Text('Yêu cầu backend gửi thử'),
                     ),
-                    const Text(
-                      'Để xác nhận push nền: nhấn Home trên Android, rồi nhờ SV2 gửi từ script. '
-                      'Sự kiện qua WS chưa chứng minh FCM hoạt động.',
+                    TextButton(
+                      onPressed: app.openNotificationSettings,
+                      child: const Text('Mở cài đặt thông báo Android'),
                     ),
-                  ]),
+                  ],
+                ]),
                 if (app.busy || app.registeringPush)
                   const LinearProgressIndicator(),
                 if (event != null)

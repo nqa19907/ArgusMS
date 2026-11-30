@@ -241,6 +241,56 @@ class FallEvent {
       'is_test': data['is_test'] == 'true',
     });
   }
+
+  JsonMap toJson() => {
+    'schema_version': 1,
+    'type': 'fall.confirmed',
+    'event_id': eventId,
+    'installation_id': installationId,
+    'camera_id': cameraId,
+    'confirmed_at': confirmedAt.toIso8601String(),
+    'is_test': isTest,
+    'message': message,
+    'episode_id': episodeId,
+    'model_id': modelId,
+    'occurred_at': occurredAt?.toIso8601String(),
+    'score': score,
+    'score_kind': scoreKind,
+    'reasons': reasons,
+    'cursor': cursor,
+    'ack_at': ackAt?.toIso8601String(),
+  };
+}
+
+class FallPush {
+  const FallPush._(this.eventId, this.installationId, this.event);
+
+  final String eventId;
+  final String installationId;
+  final FallEvent? event;
+
+  factory FallPush.fromData(JsonMap data) {
+    if (data['schema_version'] != '${AppConfig.schemaVersion}' ||
+        data['type'] != 'fall.confirmed') {
+      throw const FormatException('Payload FCM sai schema_version hoặc type.');
+    }
+    final eventId = requiredString(data, 'event_id');
+    final installationId = requiredString(data, 'installation_id');
+    final isTest = data['is_test'];
+    if (isTest != null && isTest != 'true' && isTest != 'false') {
+      throw const FormatException('Payload FCM sai is_test.');
+    }
+    final hasSummary = [
+      'camera_id',
+      'confirmed_at',
+      'is_test',
+    ].every((key) => data[key] != null);
+    return FallPush._(
+      eventId,
+      installationId,
+      hasSummary ? FallEvent.fromPushData(data) : null,
+    );
+  }
 }
 
 class CameraAccepted {

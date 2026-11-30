@@ -6,6 +6,7 @@ import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
 import 'package:mobile/app_controller.dart';
 import 'package:mobile/fixtures.dart';
+import 'package:mobile/services/alert_coordinator.dart';
 import 'package:mobile/services/api_client.dart';
 import 'package:mobile/services/notification_service.dart';
 
@@ -79,6 +80,7 @@ void main() {
       final push = FakeNotifications();
       final controller = AppController(
         ws: ws,
+        alerts: AlertCoordinator(),
         store: MemoryStore(),
         notifications: push,
         api: ApiClient(

@@ -62,13 +62,12 @@ class AlertScreen extends StatelessWidget {
                     Text('Bằng chứng: ${event.reasons.join(', ')}'),
                   const SizedBox(height: 24),
                   OutlinedButton.icon(
-                    onPressed: controller.silenceAlert,
+                    onPressed: entry.silenced ? null : controller.silenceAlert,
                     icon: const Icon(Icons.volume_off_outlined),
                     label: const Text('Tắt âm thanh'),
                   ),
-                  Text(
-                    entry.silenced ? 'Đã tắt âm cục bộ cho sự kiện này.' : 'Bản tuần 2 chưa phát âm báo vòng lặp; chức năng âm thanh hoàn thiện ở tuần 3.',
-                  ),
+                  if (entry.silenced)
+                    const Text('Đã tắt âm cho sự kiện này trên điện thoại.'),
                   const SizedBox(height: 12),
                   FilledButton.icon(
                     onPressed: entry.ackState == AckState.sending
@@ -85,7 +84,8 @@ class AlertScreen extends StatelessWidget {
                   ),
                   const SizedBox(height: 8),
                   Text(switch (entry.ackState) {
-                    AckState.none => 'Xác nhận đã xem không có nghĩa người được theo dõi đã hồi phục.',
+                    AckState.none =>
+                      'Bấm Đã xem để xác nhận bạn đã đọc cảnh báo.',
                     AckState.sending =>
                       'Đã xem trên app; đang chờ backend xác nhận.',
                     AckState.confirmed =>

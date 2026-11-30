@@ -19,6 +19,7 @@ class ApiException implements Exception {
 class ApiClient {
   ApiClient({http.Client? client, this.timeout = AppConfig.requestTimeout})
     : _client = client ?? http.Client();
+  static const eventPageSize = 50;
   final http.Client _client;
   final Duration timeout;
 
@@ -130,13 +131,21 @@ class ApiClient {
     return result;
   }
 
-  Future<void> registerPush(PairingSession session, String token) async {
+  Future<void> registerPush(
+    PairingSession session,
+    String token, {
+    bool soundEnabled = true,
+  }) async {
     final json = await _request(
       session.server,
       'PUT',
       '/api/v1/devices/${Uri.encodeComponent(session.deviceId)}/push',
       secret: session.deviceSecret,
-      body: {'push_kind': 'fcm', 'push_value': token, 'sound_enabled': true},
+      body: {
+        'push_kind': 'fcm',
+        'push_value': token,
+        'sound_enabled': soundEnabled,
+      },
     );
     checkSchema(json);
     if (json['updated'] != true || json['device_id'] != session.deviceId) {
@@ -195,7 +204,7 @@ class ApiClient {
       await _request(
         session.server,
         'GET',
-        '/api/v1/events?after=$after&limit=50',
+        '/api/v1/events?after=$after&limit=$eventPageSize',
         secret: session.deviceSecret,
       ),
     );
@@ -220,6 +229,18 @@ class ApiClient {
       throw const FormatException('next_cursor không khớp trang sự kiện.');
     }
     return page;
+  }
+
+  Future<FallEvent?> findEvent(PairingSession session, String eventId) async {
+    var cursor = 0;
+    while (true) {
+      final page = await listEvents(session, after: cursor);
+      for (final event in page.events) {
+        if (event.eventId == eventId) return event;
+      }
+      if (page.events.length < eventPageSize) return null;
+      cursor = page.nextCursor;
+    }
   }
 
   Future<void> acknowledge(PairingSession session, String eventId) async {

@@ -5,6 +5,7 @@ import 'package:flutter/foundation.dart';
 import 'config.dart';
 import 'fixtures.dart';
 import 'models.dart';
+import 'services/alarm_service.dart';
 import 'services/api_client.dart';
 import 'services/alert_coordinator.dart';
 import 'services/device_store.dart';
@@ -22,7 +23,7 @@ class AppController extends ChangeNotifier {
        store = store ?? DeviceStore(),
        ws = ws ?? WsClient(),
        notifications = notifications ?? NotificationService(),
-       alerts = alerts ?? AlertCoordinator() {
+       alerts = alerts ?? AlertCoordinator(alarm: AlarmService()) {
     this.alerts.addListener(_changed);
   }
 
@@ -47,9 +48,15 @@ class AppController extends ChangeNotifier {
   bool _syncingEvents = false;
   bool _syncAgain = false;
   bool _refreshAgain = false;
+  Future<void>? _initialization;
+  Future<void> _alertStateWrite = Future.value();
+  final Set<String> _pushLookups = {};
+  String? _pendingPushOpen;
   String? error;
   String? notice;
   String? pushError;
+  String? pushEventNotice;
+  String? alertStorageError;
   int foregroundPushCount = 0;
   int openedPushCount = 0;
   String wsState = 'Chưa kết nối';
@@ -57,22 +64,32 @@ class AppController extends ChangeNotifier {
   bool busy = false;
   bool isDemo = false;
   bool backendOnline = false;
-  bool pushSynced = false;
+  (String, bool)? _registeredPush;
   bool _foreground = true;
   bool _disposed = false;
   bool _refreshing = false;
   bool _registering = false;
+  bool _registerAgain = false;
+  bool _promptPush = false;
+  bool _promptAfterPairing = false;
   int _generation = 0;
+  int _foregroundGeneration = 0;
   Timer? _poll;
   DateTime? statusReceivedAt;
   bool get hasSession => pairing != null || isDemo;
   bool get registeringPush => _registering;
+  bool get soundEnabled => alerts.soundEnabled;
+  bool get pushSynced =>
+      notifications.allowed &&
+      _registeredPush == (notifications.cachedEndpoint, soundEnabled);
 
   void _changed() {
     if (!_disposed) notifyListeners();
   }
 
-  Future<void> initialize() async {
+  Future<void> initialize() => _initialization ??= _initialize();
+
+  Future<void> _initialize() async {
     _subscriptions.add(ws.messages.listen(_onWs));
     _subscriptions.add(
       ws.states.listen((state) {
@@ -84,39 +101,19 @@ class AppController extends ChangeNotifier {
     );
     _subscriptions.add(notifications.notices.listen((_) => _changed()));
     _subscriptions.add(
-      notifications.tokens.listen((token) {
-        if (pairing != null) unawaited(_registerToken(token));
-      }),
+      notifications.tokens.listen(
+        (_) => unawaited(registerPush(prompt: false)),
+      ),
     );
-    _subscriptions.add(
-      notifications.messages.listen((push) {
-        try {
-          final event = FallEvent.fromPushData(push.message.data);
-          if (event.installationId != pairing?.installationId) return;
-          if (push.opened) {
-            openedPushCount++;
-          } else if (_foreground) {
-            foregroundPushCount++;
-          }
-          _receive(
-            event,
-            push.opened ? 'Chạm thông báo FCM' : 'FCM foreground',
-            opened: push.opened,
-          );
-          _changed();
-        } on FormatException {
-          error = 'Bỏ qua push sai schema; kiểm tra payload với SV2.';
-          _changed();
-        }
-      }),
-    );
+    _subscriptions.add(notifications.messages.listen(_onPush));
     try {
       pairing = await store.loadPairing();
     } catch (_) {
       error = 'Không đọc được thông tin ghép. Có thể xóa dữ liệu ghép cũ rồi thử lại.';
     }
     if (_disposed) return;
-    alerts.reset(pairing?.installationId);
+    await _restoreAlerts();
+    if (_disposed) return;
     loading = false;
     _changed();
     if (pairing != null) _startConnection();
@@ -124,9 +121,73 @@ class AppController extends ChangeNotifier {
     unawaited(
       notifications.initialize().then((_) {
         _changed();
-        if (pairing != null && notifications.allowed) unawaited(registerPush());
+        if (_promptAfterPairing || notifications.allowed) {
+          unawaited(registerPush(prompt: _promptAfterPairing));
+          _promptAfterPairing = false;
+        }
       }),
     );
+  }
+
+  Future<void> _restoreAlerts() async {
+    final session = pairing;
+    if (session == null) return;
+    try {
+      final snapshot = await store.loadAlertState(session);
+      if (_disposed) return;
+      if (snapshot != null) {
+        final cursor = snapshot['cursor'];
+        final enabled = snapshot['sound_enabled'];
+        final entries = snapshot['entries'];
+        if (cursor is! int ||
+            cursor < 0 ||
+            enabled is! bool ||
+            entries is! List) {
+          throw const FormatException('Dữ liệu cảnh báo đã lưu sai định dạng.');
+        }
+        final restored = entries
+            .map((entry) => AlertEntry.fromStorage(jsonObject(entry)))
+            .toList();
+        _eventCursor = cursor;
+        alerts.reset(
+          session.installationId,
+          restored: restored,
+          soundEnabled: enabled,
+        );
+        return;
+      }
+    } catch (_) {
+      alertStorageError =
+          'Chưa đọc được lịch sử cảnh báo đã lưu trên thiết bị.';
+    }
+    if (!_disposed) alerts.reset(session.installationId);
+  }
+
+  void _saveAlerts() {
+    final session = pairing;
+    if (session == null || _disposed) return;
+    final generation = _generation;
+    final snapshot = <String, dynamic>{
+      'cursor': _eventCursor,
+      'sound_enabled': soundEnabled,
+      'entries': [
+        for (final entry in alerts.entries.reversed) entry.toStorage(),
+      ],
+    };
+    _alertStateWrite = _alertStateWrite.then((_) async {
+      String? failure;
+      try {
+        await store.saveAlertState(session, snapshot);
+      } catch (_) {
+        failure = 'Chưa lưu được cài đặt và lịch sử cảnh báo trên thiết bị.';
+      }
+      if (generation == _generation &&
+          !_disposed &&
+          failure != alertStorageError) {
+        alertStorageError = failure;
+        _changed();
+      }
+    });
   }
 
   String _friendly(Object exception) => switch (exception) {
@@ -185,6 +246,11 @@ class AppController extends ChangeNotifier {
       alerts.reset(session.installationId);
       notice = 'Đã ghép thiết bị. Đang lấy trạng thái backend.';
       _startConnection();
+      if (notifications.ready) {
+        unawaited(registerPush());
+      } else {
+        _promptAfterPairing = true;
+      }
     } catch (e) {
       error = _friendly(e);
     } finally {
@@ -234,6 +300,8 @@ class AppController extends ChangeNotifier {
       backendOnline = true;
       statusReceivedAt = DateTime.now();
       error = null;
+      final pending = _pendingPushOpen;
+      if (pending != null) unawaited(_loadPushDetails(pending));
     } catch (e) {
       if (generation != _generation || _disposed) return;
       backendOnline = false;
@@ -268,6 +336,95 @@ class AppController extends ChangeNotifier {
 
   void _receive(FallEvent event, String source, {bool opened = false}) {
     alerts.handleEvent(event, source, foreground: _foreground, opened: opened);
+    if (event.installationId == pairing?.installationId) _saveAlerts();
+  }
+
+  void _onPush(PushMessage push) {
+    final session = pairing;
+    if (_disposed || session == null || (!push.opened && !_foreground)) return;
+    try {
+      final incoming = FallPush.fromData(push.message.data);
+      if (incoming.installationId != session.installationId) return;
+      final cached = alerts.entryFor(incoming.eventId)?.event;
+      final event = cached ?? incoming.event;
+      if (push.opened) {
+        openedPushCount++;
+        _pendingPushOpen = event == null ? incoming.eventId : null;
+        pushEventNotice = event == null ? 'Đang tải sự kiện từ backend…' : null;
+        if (event == null) {
+          alerts.closeDetail();
+        } else {
+          _receive(event, 'Chạm thông báo FCM', opened: true);
+        }
+      } else {
+        foregroundPushCount++;
+        if (incoming.event case final summary?) {
+          _receive(summary, 'FCM foreground');
+        }
+      }
+      if (cached?.cursor == null) {
+        unawaited(
+          _loadPushDetails(
+            incoming.eventId,
+            live: !push.opened && event == null,
+          ),
+        );
+      }
+      _changed();
+    } on FormatException {
+      pushEventNotice = 'Bỏ qua push sai định dạng.';
+      _changed();
+    }
+  }
+
+  Future<void> _loadPushDetails(String eventId, {bool live = false}) async {
+    final session = pairing;
+    if (session == null || _disposed || !_pushLookups.add(eventId)) return;
+    final generation = _generation;
+    final foregroundGeneration = _foregroundGeneration;
+    try {
+      final event = await api.findEvent(session, eventId);
+      if (generation != _generation || _disposed) return;
+      final opened = _pendingPushOpen == eventId;
+      if (opened) {
+        _pendingPushOpen = null;
+        pushEventNotice = event == null
+            ? 'Sự kiện đã hết hạn hoặc chưa có trong lịch sử backend.'
+            : null;
+      }
+      if (event != null) {
+        if (opened ||
+            (live &&
+                _foreground &&
+                foregroundGeneration == _foregroundGeneration)) {
+          _receive(
+            event,
+            opened ? 'Chạm thông báo FCM' : 'FCM foreground',
+            opened: opened,
+          );
+        } else {
+          alerts.handleEvent(
+            event,
+            'Chi tiết sự kiện',
+            foreground: false,
+            replay: true,
+          );
+          _saveAlerts();
+        }
+      }
+      _changed();
+    } catch (e) {
+      if (generation != _generation || _disposed) return;
+      if (e is ApiException && e.unauthorized) {
+        await _handleError(e);
+      } else if (_pendingPushOpen == eventId) {
+        pushEventNotice =
+            'Chưa tải được sự kiện. App sẽ thử lại khi kết nối được backend.';
+        _changed();
+      }
+    } finally {
+      if (generation == _generation) _pushLookups.remove(eventId);
+    }
   }
 
   Future<void> configureCamera(String url, String label) async {
@@ -333,15 +490,24 @@ class AppController extends ChangeNotifier {
         final page = await api.listEvents(session, after: _eventCursor);
         if (generation != _generation || _disposed || !_foreground) return;
         for (final event in page.events) {
+          final opened = _pendingPushOpen == event.eventId;
+          if (opened) {
+            _pendingPushOpen = null;
+            pushEventNotice = null;
+          }
           alerts.handleEvent(
             event,
-            'Đồng bộ lịch sử',
+            opened ? 'Chạm thông báo FCM' : 'Đồng bộ lịch sử',
             foreground: true,
+            opened: opened,
             replay: true,
           );
         }
-        _eventCursor = page.nextCursor;
-        if (page.events.length < 50) break;
+        if (page.nextCursor != _eventCursor) {
+          _eventCursor = page.nextCursor;
+          _saveAlerts();
+        }
+        if (page.events.length < ApiClient.eventPageSize) break;
       }
     } catch (e) {
       if (generation == _generation && !_disposed) await _handleError(e);
@@ -360,12 +526,14 @@ class AppController extends ChangeNotifier {
     final session = pairing;
     final generation = _generation;
     try {
-      await alerts.acknowledge(
+      final operation = alerts.acknowledge(
         event.eventId,
         isDemo || session == null
             ? null
             : () => api.acknowledge(session, event.eventId),
       );
+      _saveAlerts();
+      await operation;
     } catch (e) {
       if (generation != _generation || _disposed) return;
       if (e is ApiException && e.unauthorized) {
@@ -374,12 +542,16 @@ class AppController extends ChangeNotifier {
         notice = 'Đã xem trên app; chưa gửi được xác nhận tới backend. Có thể thử lại.';
         _changed();
       }
+    } finally {
+      if (generation == _generation) _saveAlerts();
     }
   }
 
   void silenceAlert() {
     final event = lastEvent;
-    if (event != null) alerts.silence(event.eventId);
+    if (event == null) return;
+    alerts.silence(event.eventId);
+    _saveAlerts();
   }
 
   void openAlert(String eventId) => alerts.open(eventId);
@@ -396,42 +568,62 @@ class AppController extends ChangeNotifier {
     }
   }
 
-  Future<void> registerPush() async {
-    if (_registering || pairing == null || isDemo || _disposed) return;
+  void setSoundEnabled(bool enabled) {
+    if (soundEnabled == enabled) return;
+    alerts.setSoundEnabled(enabled);
+    _saveAlerts();
+    unawaited(registerPush(prompt: false));
+  }
+
+  Future<void> openNotificationSettings() async {
+    try {
+      await notifications.openSettings();
+    } catch (_) {
+      pushError = 'Không mở được Cài đặt. Vào phần Thông báo của ArgusMS trong Android.';
+      _changed();
+    }
+  }
+
+  Future<void> registerPush({bool prompt = true}) async {
+    if (pairing == null || !notifications.ready || _disposed) return;
+    _registerAgain = true;
+    _promptPush = _promptPush || prompt;
+    if (_registering) return;
     _registering = true;
-    pushError = null;
     _changed();
     try {
-      final generation = _generation;
-      final token = await notifications.requestEndpoint();
-      if (generation != _generation || _disposed) return;
-      await _registerToken(token);
-    } catch (e) {
-      pushError = _friendly(e);
-      error = pushError;
+      while (_registerAgain && pairing != null && !_disposed) {
+        _registerAgain = false;
+        final requestPermission = _promptPush;
+        _promptPush = false;
+        await _syncPush(pairing!, prompt: requestPermission);
+      }
     } finally {
       _registering = false;
       _changed();
     }
   }
 
-  Future<void> _registerToken(String token) async {
-    final session = pairing;
-    if (session == null || _disposed) return;
+  Future<void> _syncPush(PairingSession session, {required bool prompt}) async {
     final generation = _generation;
-    pushSynced = false;
+    pushError = null;
     try {
-      await api.registerPush(session, token);
+      final token = await notifications.requestEndpoint(prompt: prompt);
+      if (token == null || generation != _generation || _disposed) return;
+      final preference = (token, soundEnabled);
+      if (!prompt && preference == _registeredPush) return;
+      _registeredPush = null;
+      _changed();
+      await api.registerPush(session, token, soundEnabled: preference.$2);
       if (generation != _generation || _disposed) return;
-      pushSynced = true;
-      pushError = null;
-      notice =
-          'Backend đã lưu endpoint. Cần nhận push thử để xác nhận đường FCM.';
-      error = null;
+      _registeredPush = preference;
     } catch (e) {
       if (generation == _generation && !_disposed) {
-        pushError = _friendly(e);
-        await _handleError(e);
+        if (e is ApiException && e.unauthorized) {
+          await _handleError(e);
+        } else {
+          pushError = _friendly(e);
+        }
       }
     }
     _changed();
@@ -481,6 +673,7 @@ class AppController extends ChangeNotifier {
   }
 
   Future<void> _clearLocal() async {
+    final session = pairing;
     _generation++;
     _poll?.cancel();
     ws.stop();
@@ -493,24 +686,37 @@ class AppController extends ChangeNotifier {
     cameraError = null;
     cameraNotice = null;
     cameraRevision++;
-    pushSynced = false;
+    _registeredPush = null;
+    _registerAgain = false;
+    _promptPush = false;
+    _promptAfterPairing = false;
+    _pendingPushOpen = null;
+    _pushLookups.clear();
     pushError = null;
+    pushEventNotice = null;
+    alertStorageError = null;
     foregroundPushCount = 0;
     openedPushCount = 0;
     backendOnline = false;
     statusReceivedAt = null;
     wsState = 'Chưa kết nối';
-    await store.clearPairing();
+    await Future.wait([
+      store.clearPairing(),
+      if (session != null)
+        _alertStateWrite.then((_) => store.clearAlertState(session)),
+    ]);
   }
 
   void setForeground(bool active) {
     if (_foreground == active || _disposed) return;
     _foreground = active;
+    _foregroundGeneration++;
     if (active) {
+      alerts.resumeForeground();
       _startConnection();
-      final token = notifications.cachedEndpoint;
-      if (token != null && !pushSynced) unawaited(_registerToken(token));
+      unawaited(registerPush(prompt: false));
     } else {
+      alerts.stopAlarm();
       _poll?.cancel();
       ws.stop();
       wsState = 'Tạm dừng khi app ở nền';

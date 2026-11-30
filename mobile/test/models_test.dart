@@ -84,4 +84,24 @@ void main() {
     final event = eventFixture()..remove('event_id');
     expect(() => FallEvent.fromJson(event), throwsFormatException);
   });
+
+  test(
+    'an abbreviated FCM event keeps the identity for authenticated lookup',
+    () {
+      final data = {
+        'schema_version': '1',
+        'type': 'fall.confirmed',
+        'event_id': 'evt-reference',
+        'installation_id': 'installation-demo',
+      };
+      final push = FallPush.fromData(data);
+      expect(push.eventId, 'evt-reference');
+      expect(push.installationId, 'installation-demo');
+      expect(push.event, isNull);
+      expect(
+        () => FallPush.fromData({...data, 'type': 'fall.candidate'}),
+        throwsFormatException,
+      );
+    },
+  );
 }

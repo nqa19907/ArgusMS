@@ -25,4 +25,18 @@ class DeviceStore {
       _storage.write(key: _key, value: jsonEncode(value.toStorageJson()));
 
   Future<void> clearPairing() => _storage.delete(key: _key);
+
+  String _alertKey(PairingSession session) =>
+      'argusms.alerts.v1.${jsonEncode([session.server.toString(), session.installationId, session.deviceId])}';
+
+  Future<JsonMap?> loadAlertState(PairingSession session) async {
+    final raw = await _storage.read(key: _alertKey(session));
+    return raw == null ? null : jsonObject(jsonDecode(raw));
+  }
+
+  Future<void> saveAlertState(PairingSession session, JsonMap value) =>
+      _storage.write(key: _alertKey(session), value: jsonEncode(value));
+
+  Future<void> clearAlertState(PairingSession session) =>
+      _storage.delete(key: _alertKey(session));
 }
