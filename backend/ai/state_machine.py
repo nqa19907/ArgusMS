@@ -1,6 +1,6 @@
 """Confirm a fall once per track episode using valid source timestamps."""
 
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 import math
 from uuid import uuid4
 
@@ -29,7 +29,7 @@ class _Episode:
     episode_id: str | None = None
     confirmed: float | None = None
     upright_since: float | None = None
-    onset_box: tuple[float, float] | None = None
+    onset_evidence: FallCandidate | None = None
 
 
 class FallStateMachine:
@@ -43,6 +43,9 @@ class FallStateMachine:
         self.recovery = float(settings.get("recovery_seconds", 3))
         self.cooldown = float(settings.get("cooldown_seconds", 60))
         self.max_gap = float(settings.get("max_pose_gap_seconds", 0.3))
+        self.low_box_tolerance = float(settings.get("thresholds", {}).get("low_box_hysteresis_fraction", 0.1))
+        if not 0 <= self.low_box_tolerance < 1:
+            raise ValueError("Invalid low-box hysteresis fraction")
         if (not all(map(math.isfinite, (self.confirmation, self.recovery, self.cooldown, self.max_gap)))
                 or min(self.confirmation, self.recovery, self.max_gap) <= 0 or self.cooldown < 0):
             raise ValueError("Invalid fall state durations")
@@ -58,7 +61,7 @@ class FallStateMachine:
         self, update: DetectionUpdate, timestamp: float, *, captured_at_utc: str | None = None
     ) -> tuple[FallTransition, ...]:
         """Call for each sampled frame, including frames without candidates."""
-        if not update.sampled:
+        if not update.sampled or update.is_test:
             return ()
         if not math.isfinite(timestamp):
             raise ValueError("timestamp must be finite")
@@ -77,13 +80,15 @@ class FallStateMachine:
         for track in sorted(self._episodes.keys() | candidates.keys()):
             episode = self._episodes.setdefault(track, _Episode())
             candidate = candidates.get(track)
+            onset_evidence = episode.onset_evidence
             box_still_low = False
-            if (episode.onset is not None and episode.confirmed is None and episode.onset_box
-                    and candidate and not candidate.upright and candidate.box_vertical_span):
+            if (episode.confirmed is None and onset_evidence and onset_evidence.box_vertical_span
+                    and candidate and candidate.valid_pose and not candidate.upright and candidate.box_vertical_span):
                 top, height = candidate.box_vertical_span
-                onset_top, onset_height = episode.onset_box
-                box_still_low = top >= onset_top - 0.1 * onset_height and height <= 1.1 * onset_height
-            if gap or candidate is None or not (candidate.valid_pose or box_still_low):
+                onset_top, onset_height = onset_evidence.box_vertical_span
+                tolerance = self.low_box_tolerance * onset_height
+                box_still_low = top >= onset_top - tolerance and height <= onset_height + tolerance
+            if gap or candidate is None or not candidate.valid_pose:
                 if episode.confirmed is None:
                     self._episodes.pop(track)
                 episode.upright_since = None
@@ -108,9 +113,13 @@ class FallStateMachine:
                 if timestamp - episode.onset + 1e-9 >= self.confirmation:
                     state = "CONFIRMED"
                     episode.confirmed = timestamp
+                    reasons = dict.fromkeys((*onset_evidence.reasons, *candidate.reasons,
+                                             "low_posture_sustained"))
+                    candidate = replace(candidate, score=max(onset_evidence.score, candidate.score),
+                                        reasons=tuple(reasons))
             elif candidate.onset_observed:
                 episode.onset = timestamp
-                episode.onset_box = candidate.box_vertical_span
+                episode.onset_evidence = candidate
                 episode.onset_at_utc = captured_at_utc
                 episode.episode_id = uuid4().hex
                 state = "SUSPECTED"

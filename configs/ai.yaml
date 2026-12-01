@@ -32,7 +32,7 @@ cooldown_seconds: 60
 # Candidate cần onset và ít nhất hai bằng chứng hợp lệ, không chỉ bbox ngang.
 thresholds:
   torso_angle_degrees: 60.0
-  bbox_aspect_ratio: 0.75
+  bbox_aspect_ratio: 0.64
   # Vận tốc hướng xuống, đơn vị chiều cao đứng tham chiếu/giây, không phải m/s.
   hip_descent_velocity: 0.7
   # Biến đổi nhanh trong khoảng thời gian < giá trị này.
@@ -40,6 +40,14 @@ thresholds:
   # Lịch sử tối thiểu để xét onset trong lúc cửa sổ 30 mẫu đang khởi động.
   min_onset_history_seconds: 0.5
   min_candidate_evidence: 2
+  # Dịch chuyển hông xuống theo tỉ lệ chiều cao bbox ở tư thế đứng.
+  min_hip_drop_fraction: 0.12
+  # Nhánh ngã theo hướng camera cần bbox thấp đi và co lại cùng lúc.
+  box_drop_min_top_fraction: 0.25
+  box_drop_max_height_fraction: 0.80
+  box_top_descent_velocity: 0.65
+  # Dung sai của bbox sau onset, chỉ áp dụng khi pose vẫn hợp lệ.
+  low_box_hysteresis_fraction: 0.10
 
 # Hai nhánh dùng chung state machine: một sự kiện cho mỗi episode.
 # Hết cooldown khi vẫn nằm không tạo lại sự kiện; ack trên app không re-arm.

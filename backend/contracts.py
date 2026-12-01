@@ -45,6 +45,7 @@ class FallCandidate:
 
     Only an assigned track ID may produce a candidate. Missing joints can
     produce valid_pose=False; this is distinct from no detections at all.
+    A box without valid torso observations cannot advance confirmation or recovery.
     score is a rule/model score, not a calibrated probability of a fall.
     """
 

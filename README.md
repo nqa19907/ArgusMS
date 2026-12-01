@@ -6,27 +6,82 @@ ArgusMS hướng tới hệ thống giám sát và phát hiện ngã qua camera 
 
 ## Trạng thái hiện tại
 
-Đã có phần code SV1 tuần 1: contract/interface, mock, YOLO pose, buffer theo timestamp, smoke script và công cụ manifest/split/trích xuất cache. Xem [hướng dẫn bàn giao SV1](#bàn-giao-sv1--tuần-1) để chạy và [hướng dẫn dữ liệu](#dữ-liệu-sv1-tuần-1) để bổ sung clip/nhãn thật.
+- **SV1 · AI:** Có YOLO pose, trích đặc trưng theo thời gian, bộ chấm điểm theo luật và máy trạng thái xác nhận ngã. Repo có manifest, nhãn, split và [kết quả validation offline](evaluation/validation.json).
+- **SV2 · Backend:** Có FastAPI, đọc RTSP, ghép thiết bị, status, WebSocket, preview camera và lưu sự kiện vào SQLite. Backend dùng outbox để chuyển sự kiện sang Firebase Cloud Messaging (FCM).
+- **SV3 · Android:** App Flutter `1.3.0+4` có ghép thiết bị, xem preview camera và trạng thái, nhận cảnh báo, tắt âm và xác nhận đã xem. Luồng ghép và WebSocket đã được thử trên máy ảo Android với backend kiểm thử. Push FCM thật và luồng RTSP → AI → Android còn cần xác minh trên cấu hình của nhóm. [Bàn giao SV3 tuần 4](mobile/WEEK4.md)
 
-API backend và app Flutter chưa được triển khai; scorer luật và state machine thuộc tuần 2. Phiên bản dependency đã chạy smoke được ghi ở phần bàn giao bên dưới; chưa có lockfile toàn hệ thống. Dataset/nhãn/split đánh giá thật đang chờ bổ sung. Cây thư mục bên dưới là cấu trúc đích, được bổ sung dần theo tiến độ.
+## Chạy thử trên Windows
+
+### 1. Mở app Android
+
+Cài Flutter SDK và thêm thư mục `bin` vào `PATH`. Nếu VS Code đang mở khi đổi `PATH`, thoát hẳn và mở lại VS Code. Trong Android Studio → **SDK Manager**, cài **Android SDK Platform 37** ở tab **SDK Platforms**. Ở tab **SDK Tools**, cài **Android SDK Command-line Tools (latest)**, **Platform-Tools** và **Build-Tools**.
+
+Mở máy ảo Android có Google Play nếu muốn thử FCM, hoặc cắm điện thoại đã bật **USB debugging**. Từ thư mục gốc repo, chạy trong PowerShell:
+
+```powershell
+Set-Location mobile
+flutter doctor --android-licenses
+flutter doctor -v
+flutter devices
+flutter pub get
+flutter run -d emulator-5554
+```
+
+Thay `emulator-5554` bằng ID Android trong `flutter devices`. Chọn **Xem demo dữ liệu mẫu** ở màn hình ghép để xem giao diện trước khi mở backend. Để tạo APK cài trực tiếp, chạy `flutter build apk --debug` từ `mobile/` và lấy file `build/app/outputs/flutter-apk/app-debug.apk`. [Hướng dẫn app Android](mobile/README.md)
+
+### 2. Chạy backend và ghép thiết bị
+
+Mở PowerShell tại thư mục gốc repo. Cài Python 3.11 và kiểm tra bằng `py -3.11 --version`. Ví dụ dưới đây tạo môi trường Python riêng cho backend ở ngoài repo. Nếu đã có môi trường backend tương thích, dùng đường dẫn đến Python của môi trường đó cho `$backendPython` trong cả hai terminal.
+
+```powershell
+$backendVenv = Join-Path $env:LOCALAPPDATA "ArgusMS\backend-venv"
+$backendPython = Join-Path $backendVenv "Scripts\python.exe"
+if (-not (Test-Path $backendPython)) { py -3.11 -m venv $backendVenv }
+& $backendPython -m pip install -e .
+$env:AI_CONFIG_PATH = "mobile/tool/ai_week1.yaml"
+& $backendPython -X utf8 -m uvicorn backend.main:app --host 0.0.0.0 --port 8000 --workers 1
+```
+
+Cấu hình tuần 1 dùng AI mock để thử ghép, status, WebSocket và sự kiện thử mà không cần camera hoặc weights. Giữ backend chạy, mở PowerShell thứ hai tại thư mục gốc với cùng cấu hình SQLite, rồi tạo link ghép:
+
+```powershell
+$backendPython = Join-Path $env:LOCALAPPDATA "ArgusMS\backend-venv\Scripts\python.exe"
+& $backendPython -X utf8 -m backend.pairing create --base-url http://10.0.2.2:8000
+```
+
+Dùng `10.0.2.2` khi emulator và backend chạy trên cùng máy. Với điện thoại thật, thay bằng IPv4 LAN của máy backend và kết nối điện thoại vào cùng mạng. Mở `/health` bằng Chrome trên thiết bị Android để kiểm tra địa chỉ trước khi ghép.
+
+Dán toàn bộ link `fallguard://pair?...` vào app, chọn **Kiểm tra backend**, rồi chọn **Ghép thiết bị**. Mã mặc định hết hạn sau 120 giây. Home sẽ hiện Device ID, status và trạng thái WebSocket. Chọn **Yêu cầu backend gửi thử** để kiểm tra app nhận sự kiện có nhãn **THÔNG BÁO THỬ**.
+
+### 3. Kiểm tra push FCM thật
+
+Đặt biến `GOOGLE_APPLICATION_CREDENTIALS` trỏ tới file Firebase Admin của nhóm trong terminal backend rồi khởi động lại backend. Trong app, chọn **Bật / đăng ký lại thông báo**, cấp quyền và chờ backend xác nhận đã lưu endpoint. Gửi thử khi app đang mở và kiểm tra bộ đếm **FCM đã nhận khi app mở**.
+
+Nhấn **Home** trên Android để đưa app xuống nền. Trong terminal thứ hai, khai báo cùng biến `GOOGLE_APPLICATION_CREDENTIALS`, rồi gửi lại bằng Device ID hiển thị trong app:
+
+```powershell
+& $backendPython -X utf8 -m scripts.test_push --device-id dev-THAY_BANG_ID_TREN_APP
+```
+
+`Outcome: accepted` xác nhận FCM đã nhận yêu cầu gửi. Để xác nhận push tới thiết bị, quan sát thông báo hệ thống và chạm vào đó để kiểm tra app mở đúng sự kiện. [Quy trình kiểm tra FCM tuần 1](mobile/WEEK1.md#7-kiểm-tra-fcm)
 
 ## Phạm vi MVP
 
 - Một camera RTSP, một vùng theo dõi và một người mục tiêu tại một thời điểm.
 - Backend đọc video, trích xuất pose, phân tích chuyển động theo thời gian và xác nhận sự kiện nghi ngã.
 - App Android ghép với backend bằng khóa thiết bị, không yêu cầu tài khoản người dùng.
-- Xem camera qua MJPEG, nhận trạng thái/sự kiện qua WebSocket và push qua Firebase Cloud Messaging (FCM).
+- Xem camera qua preview JPEG, nhận trạng thái/sự kiện qua WebSocket và push qua FCM. Backend cũng cung cấp endpoint MJPEG.
 - Có xử lý chống cảnh báo lặp, âm thanh và xác nhận đã xem cảnh báo.
 - Demo trong mạng LAN; iOS, desktop, nhiều camera và truy cập camera từ Internet nằm ngoài MVP.
 
 YOLO pose cung cấp vị trí cơ thể và các điểm khớp. Việc xác định ngã cần thêm đặc trưng chuyển động, lịch sử quan sát và máy trạng thái xác nhận.
 
-## Kiến trúc dự kiến
+## Kiến trúc
 
 ```text
 Camera RTSP → Backend: đọc frame → YOLO pose → phân tích chuỗi → xác nhận ngã
 
-Backend → HTTP/MJPEG + WebSocket → App Flutter Android
+Backend → HTTP (status, preview JPEG) + WebSocket → App Flutter Android
 Backend → lưu sự kiện + outbox → FCM → App Flutter Android
 ```
 
@@ -44,12 +99,11 @@ Backend phải hoạt động trong suốt thời gian giám sát. Khi máy back
 | Ứng dụng | Flutter/Dart, Android |
 | Thông báo | Firebase Cloud Messaging |
 
-## Cấu trúc thư mục đích
+## Cấu trúc thư mục
 
 ```text
 ArgusMS/
 ├── README.md
-├── AGENTS.md                     # Quy tắc cho AI hỗ trợ lập trình
 ├── .gitignore
 ├── .env.example                  # Biến môi trường mẫu, không chứa secret
 ├── pyproject.toml                # Cấu hình package Python và test
@@ -57,12 +111,11 @@ ArgusMS/
 ├── requirements.lock.txt         # Dependency khóa sau khi kiểm chứng
 ├── docs/
 │   ├── AI_Midterm_Project.md
-│   ├── monitoring-system-plan.md
+│   ├── plan.md
 │   └── ai-usage/                 # Nhật ký sử dụng AI
 ├── configs/
 │   ├── app.yaml                  # Cấu hình backend
-│   ├── ai.yaml                   # Model, thiết bị suy luận, ngưỡng
-│   └── train.yaml                # Cấu hình huấn luyện
+│   └── ai.yaml                   # Model, thiết bị suy luận, ngưỡng
 ├── backend/
 │   ├── main.py                   # Khởi tạo FastAPI và vòng đời dịch vụ
 │   ├── config.py
@@ -83,8 +136,6 @@ ArgusMS/
 │   │   ├── buffer.py
 │   │   ├── features.py
 │   │   ├── pretrained.py         # Nhánh B: luật theo thời gian
-│   │   ├── trained.py            # Nhánh A: suy luận TCN
-│   │   ├── tcn.py                # Kiến trúc TCN
 │   │   └── state_machine.py      # Xác nhận ngã, phục hồi, chống lặp
 │   ├── api/
 │   │   ├── routes.py
@@ -95,17 +146,10 @@ ArgusMS/
 │       ├── outbox.py
 │       └── fcm.py
 ├── models/                       # Weights và model đã export
-│   ├── README.md                 # Nguồn tải và cách tái tạo model
 │   ├── yolo11n-pose.pt
 │   ├── yolo11m-pose.pt
 │   ├── yolo11n-pose_openvino_model/
 │   └── yolo11m-pose_openvino_model/
-├── training/                     # Xử lý dữ liệu và huấn luyện riêng
-│   ├── manifest.py
-│   ├── extract.py
-│   ├── dataset.py
-│   ├── train.py
-│   └── evaluate.py
 ├── data/
 │   ├── raw/                      # Video nguồn
 │   ├── manifests/                # Danh sách và nguồn dữ liệu
@@ -114,7 +158,6 @@ ArgusMS/
 │   └── features/                 # Đặc trưng đã trích xuất
 ├── evaluation/                   # Ca kiểm thử và kết quả đo
 ├── scripts/
-│   ├── export_model.py           # Vị trí đích của script export
 │   ├── ai_smoke.py
 │   ├── test_push.py
 │   └── measure_e2e.py
@@ -138,20 +181,18 @@ ArgusMS/
     └── integration_test/
 ```
 
-Các package Python bổ sung `__init__.py` khi triển khai. Skeleton Flutter/Android được sinh bằng công cụ Flutter; không tạo thủ công các file build.
-
 ## Tổ chức code và model
 
 - `backend/ai/` chứa code pose, đặc trưng và phát hiện ngã; không phụ thuộc route API hay Firebase.
 - `backend/pipeline.py` điều phối các bước xử lý. Route API không chứa thuật toán phân loại ngã và không chạy inference chặn event loop.
 - `backend/alerts/` nhận sự kiện đã xác nhận để lưu và gửi thông báo; không mở thêm luồng đọc camera.
-- `training/` phục vụ chuẩn bị dữ liệu, train và đánh giá; không chạy huấn luyện trong luồng giám sát.
-- `models/` dùng chung cho backend, training và script export. Đường dẫn model được cấu hình và quy đổi theo root project.
+- `evaluation/` chứa công cụ chuẩn bị manifest, trích đặc trưng và đánh giá offline.
+- `models/` chứa weights và model đã export. Đường dẫn trong `configs/ai.yaml` tính từ thư mục gốc repo.
 - `mobile/` phụ trách giao diện, kết nối và thông báo; AI chạy tại backend.
 
 File `.pt` là model PyTorch, đồng thời là nguồn để export. Mỗi thư mục OpenVINO chứa `.xml`, `.bin` và `metadata.yaml`; giữ nguyên bộ file khi di chuyển. Khi triển khai, chọn artifact tương ứng với runtime sử dụng.
 
-Hiện `test.py` vẫn nằm ở root và dùng tên model tương đối. Khi chuyển thành `scripts/export_model.py`, cần cập nhật đường dẫn tới `models/` để dùng đúng weights đã có.
+`test.py` ở thư mục gốc là script thử export YOLO pose sang OpenVINO. Nó truyền tên `yolo11n-pose.pt` cho Ultralytics.
 
 ## Quy ước dữ liệu và kiểm chứng
 
@@ -166,6 +207,7 @@ Hiện `test.py` vẫn nằm ở root và dùng tên model tương đối. Khi c
 
 - [Kế hoạch phát triển hệ thống](docs/plan.md): kiến trúc, API, pipeline AI, phân công, kiểm thử và tiêu chí MVP.
 - [Bàn giao SV1 tuần 1](#bàn-giao-sv1--tuần-1): lệnh smoke, tích hợp mock, kiểm thử và giới hạn hiện tại.
+- [Bàn giao SV3](mobile/README.md): cấu hình app, các mốc tuần 1–4 và kiểm thử Android.
 - [Đề bài học phần](docs/AI_Midterm_Project.md): sản phẩm cần nộp và yêu cầu AI Usage Log.
 
 Các lệnh chạy phần SV1 tuần 1 và quy trình chuẩn bị dữ liệu ở bên dưới.
@@ -178,15 +220,14 @@ dùng lại, không load lại model theo từng frame.
 
 ### Chạy nhanh
 
-Từ root repo, dùng môi trường có NumPy, OpenCV, Ultralytics, PyYAML:
+Từ thư mục gốc repo, dùng môi trường AI có NumPy, OpenCV, Ultralytics và PyYAML. Thay đường dẫn video bằng clip thử trên máy:
 
 ```powershell
-.\.venv\Scripts\python.exe scripts/ai_smoke.py --source <video.mp4> --mode pose
-.\.venv\Scripts\python.exe scripts/ai_smoke.py --source <video.mp4> --mode mock --no-preview
-.\.venv\Scripts\python.exe -m unittest discover -s tests -v
+.\.venv\Scripts\python.exe scripts/ai_smoke.py --source "D:\video\clip.mp4" --mode pose
+.\.venv\Scripts\python.exe scripts/ai_smoke.py --source "D:\video\clip.mp4" --mode mock --no-preview
 ```
 
-Phiên bản trực tiếp đã dùng smoke: NumPy 2.4.6, OpenCV 5.0.0.93,
+Phiên bản trực tiếp đã dùng trong lần smoke tuần 1: NumPy 2.4.6, OpenCV 5.0.0.93,
 Ultralytics 8.4.199, PyYAML 6.0.3, torch 2.15.0, torchvision 0.29.2,
 lap 0.5.13. Đây chưa phải lockfile hoặc kiểm chứng cài mới Python 3.11.
 
@@ -213,13 +254,12 @@ finally:
 Mock mặc định luân phiên ba trường hợp: không người, một người đứng, pose
 thiếu khớp. Gọi lại frame mới nhất trả nguyên update cũ; đổi camera/session
 khởi động lại fixture. Có thể truyền fixture candidate tùy chỉnh khi cần
-test trạng thái nghi ngờ. Mock không sinh event confirmed. Khi pipeline sau
-này tạo event từ mock, phải giữ `is_test=True` tới event và kênh gửi.
+test trạng thái nghi ngờ. Mock đánh dấu output bằng `is_test=True`.
 
-`create_detector(mode=pretrained)` hiện báo lỗi có hướng dẫn: scorer luật và
-state machine thuộc tuần 2. Giữ giá trị `pretrained` đang có trong YAML,
-SV2 chủ động chọn mock ở cấu hình phát triển. Pose thật chạy độc lập qua
-`create_pose_estimator()` hoặc smoke; không coi preview là phát hiện ngã.
+`create_detector()` hỗ trợ `mode: mock` và `mode: pretrained`. Chế độ
+`pretrained` dùng weights và ngưỡng trong `configs/ai.yaml` để phân tích
+diễn biến ngã theo thời gian. `create_pose_estimator()` và smoke `--mode pose`
+chạy pose độc lập để kiểm tra box và điểm khớp.
 
 `PoseBuffer.add(packet, poses)` trả true khi nhận tick mới; gọi
 `window(track_id)` lấy lịch sử bounded, ready/valid_fraction. Timestamp
@@ -230,13 +270,8 @@ dùng track ID chưa được gán. Mỗi detector/buffer thuộc một inferenc
 ### Dữ liệu và giới hạn bàn giao
 
 Xem phần dữ liệu SV1 tuần 1 bên dưới để nhập metadata, khóa split,
-gán nhãn và trích cache. CSV hiện là schema trống có chủ ý; split ở trạng
-thái pending. Cần clip thật, nhãn đã soát, ít nhất hai group độc lập và smoke
-clip có người 30–60 giây để nghiệm thu đầy đủ tuần 1. Model và cache không
-commit vào Git.
-
-Kế hoạch chọn Python 3.11; môi trường `.venv` hiện có là Python 3.12.10.
-Không coi việc chạy tại môi trường này là xác minh tương thích Python 3.11.
+gán nhãn và trích cache. Repo lưu metadata và kết quả đo offline.
+Video nguồn, model và cache được chuẩn bị cục bộ theo từng máy.
 
 ### Kết quả kiểm chứng ngày 09/11/2026
 
@@ -254,10 +289,10 @@ Không coi việc chạy tại môi trường này là xác minh tương thích 
 
 ## Dữ liệu SV1 tuần 1
 
-Repo chưa có video/sequence hay nhãn đã xác minh. `data/manifests/clips.csv`,
-`data/labels/intervals.csv` và `evaluation/cases.csv` hiện chỉ chứa schema để nhập
-dữ liệu thật. `data/splits.json` mang trạng thái `pending_real_data`, chưa phải split
-được nghiệm thu. Không có cache hoặc số liệu chất lượng AI được tạo giả.
+Repo lưu [manifest](data/manifests/clips.csv), [nhãn khoảng thời gian](data/labels/intervals.csv),
+[split](data/splits.json) và [danh sách ca đánh giá](evaluation/cases.csv).
+Chuẩn bị video hoặc sequence tương ứng trên máy trước khi trích lại cache.
+Quy trình dưới đây dùng để tái tạo hoặc bổ sung dữ liệu có chủ ý.
 
 ### 1. Chuẩn bị nguồn và manifest
 
@@ -357,15 +392,11 @@ T là số quan sát `(tick,track)`, không phải số frame gốc. Nhiều tra
 cùng timestamp; từng track/segment tăng theo thời gian. Frame không có track
 có `track_id=-1` và mask false; không bỏ mất dấu vết khoảng trống.
 
-Feature v1 gồm 51 số khớp, hip_y/chiều cao ảnh, góc thân/90°, và
-min(tỉ lệ box,4)/4. Mỗi cửa sổ dùng chung gốc hông đầu tiên hợp lệ và scale
-trung vị độ dài thân, giúp giữ chuyển động tương đối. Khớp thiếu có feature
-0 và mask false; raw coordinates thiếu là NaN. `features[t]` là **hàng cuối
-của cửa sổ nhân quả kết thúc tại t**, không ghép các hàng cache thành tensor
-chuẩn hóa chung của cửa sổ mới. Khi cần toàn cửa sổ, dùng raw pose, buffer và
-`normalize_window()` trong `evaluation/extract.py`. Khi làm tuần 2 mới tách
-hàm dùng chung sang `backend/ai/features.py` theo kế hoạch. Tuần 1 chưa có
-scorer hoặc xác nhận ngã.
+Mỗi hàng có 54 đặc trưng. `features[t]` là **hàng cuối của cửa sổ nhân quả
+kết thúc tại t**. Khi cần dựng lại toàn cửa sổ, dùng raw pose, buffer và
+`normalize_window()` trong `evaluation/extract.py`. Phép chuẩn hóa dùng chung
+với pipeline nằm trong `backend/ai/features.py`. Xem `feature_version` trong
+`metadata_json` trước khi dùng lại cache.
 
 Clip kiểm thử tổng hợp trong `runtime/` chỉ dùng kiểm tra I/O và timestamp,
 không đưa vào manifest/split đánh giá AI.

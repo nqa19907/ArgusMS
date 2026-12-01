@@ -3,6 +3,8 @@
 from __future__ import annotations
 
 from collections.abc import Mapping
+import hashlib
+import json
 from pathlib import Path
 from typing import Any
 
@@ -13,6 +15,13 @@ from backend.ai.mock import MockDetector
 from backend.ai.pose import PROJECT_ROOT, PoseEstimator, artifact_hash
 from backend.ai.pretrained import PretrainedDetector
 from backend.ai.features import FEATURE_VERSION, WINDOW_SAMPLES
+from backend.config import AISettings
+
+
+def config_fingerprint(settings: Mapping[str, Any]) -> str:
+    """Identify the same configuration whether read from YAML or from the backend."""
+    normalized = AISettings.model_validate(settings).model_dump()
+    return hashlib.sha256(json.dumps(normalized, sort_keys=True).encode()).hexdigest()
 
 
 def load_settings(path: str | Path = "configs/ai.yaml") -> dict[str, Any]:
@@ -47,6 +56,7 @@ def create_detector(settings: Mapping[str, Any]) -> FallDetector:
         raise ValueError(f"Unsupported detector mode: {mode!r}; expected mock or pretrained")
     if settings.get("window_samples", WINDOW_SAMPLES) != WINDOW_SAMPLES:
         raise ValueError(f"{FEATURE_VERSION} requires {WINDOW_SAMPLES} samples")
+    config_hash = config_fingerprint({**settings, "mode": mode})
     weights = PROJECT_ROOT / Path(settings.get("pose_weights", "models/yolo11n-pose.pt"))
     try:
         digest = artifact_hash(weights)
@@ -57,7 +67,8 @@ def create_detector(settings: Mapping[str, Any]) -> FallDetector:
     except Exception as exc:
         raise ModelUnavailable(f"MODEL_UNAVAILABLE: {weights}: {exc}") from exc
     try:
-        return PretrainedDetector(estimator, settings, f"{weights.stem}:{digest}:{FEATURE_VERSION}")
+        model_id = f"{weights.stem}:{digest}:{FEATURE_VERSION}:rules-v2:{config_hash[:12]}"
+        return PretrainedDetector(estimator, settings, model_id)
     except Exception:
         estimator.close()
         raise
