@@ -6,61 +6,123 @@ ArgusMS hướng tới hệ thống giám sát và phát hiện ngã qua camera 
 
 ## Trạng thái hiện tại
 
-- **SV1 · AI:** Có YOLO pose, trích đặc trưng theo thời gian, bộ chấm điểm theo luật và máy trạng thái xác nhận ngã. Repo có manifest, nhãn, split và [kết quả validation offline](evaluation/validation.json).
-- **SV2 · Backend:** Có FastAPI, đọc RTSP, ghép thiết bị, status, WebSocket, preview camera và lưu sự kiện vào SQLite. Backend dùng outbox để chuyển sự kiện sang Firebase Cloud Messaging (FCM).
-- **SV3 · Android:** App Flutter `1.3.0+4` có ghép thiết bị, xem preview camera và trạng thái, nhận cảnh báo, tắt âm và xác nhận đã xem. Luồng ghép và WebSocket đã được thử trên máy ảo Android với backend kiểm thử. Push FCM thật và luồng RTSP → AI → Android còn cần xác minh trên cấu hình của nhóm. [Bàn giao SV3 tuần 4](mobile/WEEK4.md)
+- **SV1 · AI** — Có YOLO pose, trích đặc trưng theo thời gian, bộ chấm điểm theo luật và máy trạng thái xác nhận ngã. Repo có manifest, nhãn và split. [Kết quả validation offline](evaluation/validation.json)
+- **SV2 · Backend** — Có FastAPI, đọc RTSP, ghép thiết bị, status, WebSocket, preview camera và lưu sự kiện vào SQLite. Backend đã đọc được webcam laptop Windows và trả ảnh xem trước qua API. Sự kiện được chuyển sang Firebase Cloud Messaging (FCM) qua outbox.
+- **SV3 · Android** — APK debug `1.3.0+4` đã được cài và mở trên máy ảo Android. App có chế độ demo dữ liệu mẫu, ghép thiết bị, xem camera và trạng thái, nhận cảnh báo, tắt âm và xác nhận đã xem. Luồng ghép và WebSocket đã được thử với backend kiểm thử. Push FCM thật và luồng RTSP → AI → Android còn cần nghiệm thu. [Bàn giao SV3 tuần 4](mobile/WEEK4.md)
 
 ## Chạy thử trên Windows
 
-### 1. Mở app Android
+### 1. Lấy và cài app Android
 
-Cài Flutter SDK và thêm thư mục `bin` vào `PATH`. Nếu VS Code đang mở khi đổi `PATH`, thoát hẳn và mở lại VS Code. Trong Android Studio → **SDK Manager**, cài **Android SDK Platform 37** ở tab **SDK Platforms**. Ở tab **SDK Tools**, cài **Android SDK Command-line Tools (latest)**, **Platform-Tools** và **Build-Tools**.
+APK debug sau khi build nằm ở `mobile/build/app/outputs/flutter-apk/app-debug.apk`, tính từ thư mục gốc ArgusMS. Thư mục `build/` được Git bỏ qua. Nếu vừa clone và chưa có file này, lấy APK từ người đã build hoặc tự build theo hướng dẫn bên dưới.
 
-Mở máy ảo Android có Google Play nếu muốn thử FCM, hoặc cắm điện thoại đã bật **USB debugging**. Từ thư mục gốc repo, chạy trong PowerShell:
+- **Điện thoại Android** — Chép `app-debug.apk` sang điện thoại, mở file trong trình quản lý tệp và cho phép cài ứng dụng từ nguồn đó nếu Android hỏi.
+- **Máy ảo Android** — Mở **Android Studio → Device Manager** và khởi động máy ảo. Dùng ADB để cài trực tiếp file APK từ PowerShell tại thư mục gốc ArgusMS. Nếu Android SDK ở vị trí khác, lấy đường dẫn **Android SDK Location** trong SDK Manager và sửa biến `$androidSdk` trong lệnh.
 
 ```powershell
-Set-Location mobile
+$androidSdk = Join-Path $env:LOCALAPPDATA "Android\Sdk"
+$adb = Join-Path $androidSdk "platform-tools\adb.exe"
+& $adb devices -l
+$androidDevice = "emulator-5554"  # Thay bằng ID trong danh sách vừa in ra
+& $adb -s $androidDevice install -r .\mobile\build\app\outputs\flutter-apk\app-debug.apk
+& $adb -s $androidDevice shell am start -n com.student.mobile/.MainActivity
+```
+
+Mở **ArgusMS** và chọn **Xem demo dữ liệu mẫu** để xem giao diện mà chưa cần backend. Khi muốn dùng camera hoặc thử kết nối, bấm **Thoát demo** và làm theo bước 2–4.
+
+#### Tự build APK từ mã nguồn
+
+Cài Flutter SDK và thêm thư mục `bin` vào `PATH`. Mở lại terminal sau khi đổi `PATH`. Trong **Android Studio → SDK Manager**, cài **Android SDK Platform 37**, **Android SDK Command-line Tools (latest)**, **Platform-Tools** và **Build-Tools**. Dùng máy ảo có Google Play nếu muốn thử FCM. [Hướng dẫn cấu hình Android của Flutter](https://docs.flutter.dev/platform-integration/android/setup)
+
+```powershell
 flutter doctor --android-licenses
 flutter doctor -v
-flutter devices
+Push-Location .\mobile
 flutter pub get
-flutter run -d emulator-5554
+flutter build apk --debug
+Pop-Location
 ```
 
-Thay `emulator-5554` bằng ID Android trong `flutter devices`. Chọn **Xem demo dữ liệu mẫu** ở màn hình ghép để xem giao diện trước khi mở backend. Để tạo APK cài trực tiếp, chạy `flutter build apk --debug` từ `mobile/` và lấy file `build/app/outputs/flutter-apk/app-debug.apk`. [Hướng dẫn app Android](mobile/README.md)
+Khi phát triển app, có thể chạy `flutter devices` rồi `flutter run -d <ID-thiết-bị>` từ thư mục `mobile/`. [Hướng dẫn app Android](mobile/README.md)
 
-### 2. Chạy backend và ghép thiết bị
+### 2. Chạy backend FastAPI
 
-Mở PowerShell tại thư mục gốc repo. Cài Python 3.11 và kiểm tra bằng `py -3.11 --version`. Ví dụ dưới đây tạo môi trường Python riêng cho backend ở ngoài repo. Nếu đã có môi trường backend tương thích, dùng đường dẫn đến Python của môi trường đó cho `$backendPython` trong cả hai terminal.
+Mở PowerShell tại thư mục gốc ArgusMS. Nếu chưa có môi trường Python của dự án, cài Python 3.11, kiểm tra bằng `py -3.11 --version`, rồi tạo `.venv` và cài backend một lần.
 
 ```powershell
-$backendVenv = Join-Path $env:LOCALAPPDATA "ArgusMS\backend-venv"
-$backendPython = Join-Path $backendVenv "Scripts\python.exe"
-if (-not (Test-Path $backendPython)) { py -3.11 -m venv $backendVenv }
-& $backendPython -m pip install -e .
-$env:AI_CONFIG_PATH = "mobile/tool/ai_week1.yaml"
-& $backendPython -X utf8 -m uvicorn backend.main:app --host 0.0.0.0 --port 8000 --workers 1
+py -3.11 -m venv .venv
+.\.venv\Scripts\python.exe -m pip install -e .
 ```
 
-Cấu hình tuần 1 dùng AI mock để thử ghép, status, WebSocket và sự kiện thử mà không cần camera hoặc weights. Giữ backend chạy, mở PowerShell thứ hai tại thư mục gốc với cùng cấu hình SQLite, rồi tạo link ghép:
+Dùng lệnh dưới đây để thử ghép, status, WebSocket và cảnh báo mẫu với AI mock. Chế độ này chạy được khi chưa có camera và weights. Nếu đã có môi trường backend ở đường dẫn khác, dùng Python của môi trường đó cho các lệnh bên dưới.
 
 ```powershell
-$backendPython = Join-Path $env:LOCALAPPDATA "ArgusMS\backend-venv\Scripts\python.exe"
-& $backendPython -X utf8 -m backend.pairing create --base-url http://10.0.2.2:8000
+$env:AI_CONFIG_PATH = "configs/ai.yaml"
+.\.venv\Scripts\python.exe -B -X utf8 -m uvicorn backend.main:app --host 127.0.0.1 --port 8000 --workers 1
 ```
 
-Dùng `10.0.2.2` khi emulator và backend chạy trên cùng máy. Với điện thoại thật, thay bằng IPv4 LAN của máy backend và kết nối điện thoại vào cùng mạng. Mở `/health` bằng Chrome trên thiết bị Android để kiểm tra địa chỉ trước khi ghép.
+Giữ terminal backend mở. Từ Windows, mở `http://127.0.0.1:8000/health` để kiểm tra phản hồi `{"status":"alive","schema_version":1}`. Nếu dùng điện thoại thật, chạy backend với `--host 0.0.0.0` để điện thoại trong cùng mạng LAN truy cập được. Dùng `Ctrl+C` trong terminal backend để dừng hoặc đổi chế độ.
 
-Dán toàn bộ link `fallguard://pair?...` vào app, chọn **Kiểm tra backend**, rồi chọn **Ghép thiết bị**. Mã mặc định hết hạn sau 120 giây. Home sẽ hiện Device ID, status và trạng thái WebSocket. Chọn **Yêu cầu backend gửi thử** để kiểm tra app nhận sự kiện có nhãn **THÔNG BÁO THỬ**.
+### 3. Ghép app với backend
 
-### 3. Kiểm tra push FCM thật
+Mở PowerShell thứ hai tại thư mục gốc ArgusMS. Chạy lệnh sau nếu backend và máy ảo Android chạy trên cùng máy Windows.
+
+```powershell
+.\.venv\Scripts\python.exe -B -X utf8 -m backend.pairing create --base-url http://10.0.2.2:8000
+```
+
+Với điện thoại thật, thay `10.0.2.2` bằng IPv4 của máy chạy backend trong kết quả `ipconfig`, ví dụ `192.168.1.20`. Kết nối hai thiết bị vào cùng mạng LAN và mở `/health` bằng Chrome trên thiết bị Android để kiểm tra địa chỉ trước khi ghép. Dùng cùng `APP_CONFIG_PATH` nếu backend và lệnh ghép sử dụng file cấu hình riêng. Cấu hình mặc định dùng `runtime/fallguard.db`.
+
+Dán toàn bộ link `fallguard://pair?...` vào app, chọn **Kiểm tra backend**, rồi chọn **Ghép thiết bị**. Mỗi mã dùng một lần và mặc định hết hạn sau 120 giây. Màn hình chính sẽ hiện Device ID, status và trạng thái WebSocket. Chọn **Yêu cầu backend gửi thử** để kiểm tra app nhận sự kiện có nhãn **THÔNG BÁO THỬ**.
+
+### 4. Dùng webcam laptop hoặc camera RTSP
+
+Để dùng AI thật, đặt weights ở `models/yolo11n-pose.pt` và đối chiếu SHA-256 với cấu hình AI. Nếu thiếu file, lấy `yolo11n-pose.pt` từ release `v8.3.0`. [Cấu hình AI](configs/ai.yaml) · [Ultralytics assets](https://github.com/ultralytics/assets/releases/tag/v8.3.0)
+
+Nếu môi trường mới chỉ cài backend, cài thêm các thư viện suy luận bằng lệnh bên dưới. [Danh sách phiên bản](requirements.txt)
+
+```powershell
+.\.venv\Scripts\python.exe -m pip install "ultralytics==8.4.199" "lap==0.5.13"
+Get-FileHash .\models\yolo11n-pose.pt -Algorithm SHA256
+```
+
+#### Webcam tích hợp trên laptop
+
+Dừng backend đang chạy bằng `Ctrl+C`. Tại thư mục gốc ArgusMS, chạy đoạn PowerShell sau để backend mở webcam mặc định có chỉ số `0`. Cấu hình nguồn camera chỉ có hiệu lực trong lần chạy này.
+
+```powershell
+$env:AI_CONFIG_PATH = "configs/ai.yaml"
+@'
+import uvicorn
+from backend.main import app
+
+app.state.app_settings.camera_source = "webcam"
+app.state.app_settings.rtsp_url = "0"
+uvicorn.run(app, host="127.0.0.1", port=8000)
+'@ | .\.venv\Scripts\python.exe -B -X utf8 -
+```
+
+Nếu dùng điện thoại thật, đổi `host` trong lệnh trên thành `"0.0.0.0"`. Trong app đã ghép, mở **Hình camera → Mở khung xem** và để trống ô URL RTSP. Bạn có thể dùng lại phiên ghép nếu địa chỉ backend và SQLite vẫn giữ nguyên.
+
+#### Camera RTSP
+
+Khởi động backend với AI thật. Nếu dùng điện thoại thật, đổi `--host` thành `0.0.0.0`.
+
+```powershell
+$env:AI_CONFIG_PATH = "configs/ai.yaml"
+.\.venv\Scripts\python.exe -B -X utf8 -m uvicorn backend.main:app --host 127.0.0.1 --port 8000 --workers 1
+```
+
+Trong app đã ghép, vào **Cấu hình camera**, nhập URL `rtsp://…` hoặc `rtsps://…` của camera rồi bật **Mở khung xem**. [Quy trình kiểm tra camera và cảnh báo](mobile/WEEK2.md)
+
+### 5. Kiểm tra push FCM thật
 
 Đặt biến `GOOGLE_APPLICATION_CREDENTIALS` trỏ tới file Firebase Admin của nhóm trong terminal backend rồi khởi động lại backend. Trong app, chọn **Bật / đăng ký lại thông báo**, cấp quyền và chờ backend xác nhận đã lưu endpoint. Gửi thử khi app đang mở và kiểm tra bộ đếm **FCM đã nhận khi app mở**.
 
-Nhấn **Home** trên Android để đưa app xuống nền. Trong terminal thứ hai, khai báo cùng biến `GOOGLE_APPLICATION_CREDENTIALS`, rồi gửi lại bằng Device ID hiển thị trong app:
+Nhấn **Home** trên Android để đưa app xuống nền. Trong terminal thứ hai, khai báo cùng biến `GOOGLE_APPLICATION_CREDENTIALS`, rồi gửi lại bằng Device ID hiển thị trong app.
 
 ```powershell
-& $backendPython -X utf8 -m scripts.test_push --device-id dev-THAY_BANG_ID_TREN_APP
+.\.venv\Scripts\python.exe -B -X utf8 -m scripts.test_push --device-id dev-THAY_BANG_ID_TREN_APP
 ```
 
 `Outcome: accepted` xác nhận FCM đã nhận yêu cầu gửi. Để xác nhận push tới thiết bị, quan sát thông báo hệ thống và chạm vào đó để kiểm tra app mở đúng sự kiện. [Quy trình kiểm tra FCM tuần 1](mobile/WEEK1.md#7-kiểm-tra-fcm)
@@ -79,7 +141,7 @@ YOLO pose cung cấp vị trí cơ thể và các điểm khớp. Việc xác đ
 ## Kiến trúc
 
 ```text
-Camera RTSP → Backend: đọc frame → YOLO pose → phân tích chuỗi → xác nhận ngã
+Camera RTSP hoặc webcam → Backend: đọc frame → YOLO pose → phân tích chuỗi → xác nhận ngã
 
 Backend → HTTP (status, preview JPEG) + WebSocket → App Flutter Android
 Backend → lưu sự kiện + outbox → FCM → App Flutter Android
@@ -90,7 +152,7 @@ Backend phải hoạt động trong suốt thời gian giám sát. Khi máy back
 | Thành phần | Công nghệ dự kiến |
 | --- | --- |
 | Backend | Python 3.11, FastAPI, Uvicorn một worker |
-| Đọc camera | OpenCV với FFmpeg |
+| Đọc camera | OpenCV với FFmpeg cho RTSP và thiết bị video của Windows cho webcam |
 | Pose | YOLO11n-pose làm baseline; YOLO11m-pose để thử nghiệm |
 | Suy luận pose | PyTorch hoặc OpenVINO, chọn sau khi đo trên máy backend |
 | Nhánh AI B | Pose pretrained kết hợp luật theo thời gian; baseline chính |

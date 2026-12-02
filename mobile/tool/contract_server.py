@@ -39,7 +39,7 @@ class FakePipeline:
         self.started_at = None
         self.stop_calls = 0
 
-    def get_status(self):
+    def get_camera_status(self):
         state = (
             "STOPPED"
             if self.started_at is None
@@ -112,7 +112,7 @@ def test_pair_link(request: Request):
 
 @app.get("/__test__/state")
 def test_state():
-    return {"camera": pipeline.get_status(), "stop_calls": pipeline.stop_calls}
+    return {"camera": pipeline.get_camera_status(), "stop_calls": pipeline.stop_calls}
 
 
 if __name__ == "__main__":

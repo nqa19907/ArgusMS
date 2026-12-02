@@ -5,6 +5,7 @@ from __future__ import annotations
 import argparse
 from datetime import datetime, timezone
 import json
+import math
 from pathlib import Path
 import sys
 from time import perf_counter
@@ -49,24 +50,30 @@ def main() -> None:
     parser.add_argument("--fps", type=float, help="Verified source FPS override")
     parser.add_argument("--timestamps", type=Path, help="CSV frame_id,time_s for image sequences/VFR")
     parser.add_argument("--no-preview", action="store_true")
-    parser.add_argument("--max-frames", type=int, help="Omit to process the entire clip")
+    parser.add_argument("--max-frames", type=int, help="Stop after this many processed frames")
+    parser.add_argument("--max-seconds", type=float, help="Wall-clock limit checked after each processed frame")
     parser.add_argument("--output", type=Path, help="Optional annotated MP4")
     args = parser.parse_args()
     if args.max_frames is not None and args.max_frames < 1:
         parser.error("--max-frames must be positive")
+    if args.max_seconds is not None and (not math.isfinite(args.max_seconds) or args.max_seconds <= 0):
+        parser.error("--max-seconds must be finite and positive")
     settings = load_settings(args.config)
     engine = create_pose_estimator(settings) if args.mode == "pose" else create_detector({**settings, "mode": args.mode})
     machine = FallStateMachine(settings)
     confirmed = 0
     state = "WARMUP"
+    ai_state = "WARMUP"
     source = int(args.source) if args.source.isdecimal() else args.source
     session = uuid.uuid4().hex
     count = detections = empty = 0
+    sampled_frames = 0
     elapsed_ms = 0.0
     writer = None
     started = perf_counter()
     try:
         with FrameSource(source, fps=args.fps, timestamps_path=args.timestamps) as frames:
+            source_kind = "live" if frames.live else "file_replay"
             for frame_id, timestamp, image in frames:
                 before = perf_counter()
                 if args.mode != "pretrained":
@@ -85,13 +92,16 @@ def main() -> None:
                     if args.mode == "pretrained":
                         transitions = machine.update(update, timestamp)
                         if update.sampled:
+                            sampled_frames += 1
                             priority = ("CONFIRMED", "SUSPECTED", "LATCHED", "RECOVERY", "NORMAL", "UNKNOWN")
                             states = {item.state for item in transitions}
                             new_state = next((item for item in priority if item in states), "WARMUP")
-                            if new_state != state:
+                            if new_state != state or update.ai_state != ai_state:
                                 print(json.dumps({"type": "ai.status", "state": new_state,
+                                                  "ai_state": update.ai_state,
                                                   "timestamp": timestamp, "frame_id": frame_id}))
                             state = new_state
+                            ai_state = update.ai_state
                         for item in transitions:
                             if item.just_confirmed:
                                 confirmed += 1
@@ -106,7 +116,7 @@ def main() -> None:
                     draw_poses(canvas, poses)
                     text = f"{args.mode} frame={frame_id} t={timestamp:.2f} " + (f"people={amount}" if amount else "empty")
                     if args.mode == "pretrained":
-                        text += f" {state}"
+                        text += f" {ai_state}/{state}"
                     cv2.putText(canvas, text, (10, 25), cv2.FONT_HERSHEY_SIMPLEX, 0.55, (0, 255, 255), 2)
                     if args.output:
                         if writer is None:
@@ -122,6 +132,8 @@ def main() -> None:
                             break
                 if args.max_frames is not None and count >= args.max_frames:
                     break
+                if args.max_seconds is not None and perf_counter() - started >= args.max_seconds:
+                    break
     finally:
         engine.close()
         if writer is not None:
@@ -130,9 +142,13 @@ def main() -> None:
             cv2.destroyAllWindows()
     seconds = perf_counter() - started
     print(json.dumps({"mode": args.mode, "is_test": args.mode == "mock", "frames": count,
+                      "source_kind": source_kind, "elapsed_seconds": seconds,
+                      "model_id": engine.model_id if args.mode == "pretrained" else None,
                       "detections": detections, "empty_frames": empty,
                       "mean_inference_ms": elapsed_ms / count if count else 0,
                       "processing_fps": count / seconds if seconds else 0,
+                      "sampled_frames": sampled_frames if args.mode == "pretrained" else None,
+                      "sampled_fps": sampled_frames / seconds if args.mode == "pretrained" and seconds else None,
                       "fall_scoring_available": args.mode == "pretrained",
                       "confirmed_episodes": confirmed}, indent=2))
 
