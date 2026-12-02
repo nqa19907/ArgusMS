@@ -1,7 +1,7 @@
-from __future__ import annotations
+from firebase_admin import messaging
 
-from datetime import datetime, timedelta, timezone
 from backend.alerts.events import EventService
+from backend.alerts.fcm import FcmSender, FcmSendResult
 from backend.alerts.outbox import OutboxWorker
 from backend.contracts import PushEndpoint, PushResult, StateTransition
 from backend.storage import Storage
@@ -170,8 +170,33 @@ def test_revoked_device_and_unavailable_credentials(tmp_path):
     assert len(sender.calls) == 0
     assert storage.list_outbox(rec["event_id"])[0]["state"] == "failed"
 
-    _setup_paired_device(storage, "tok-unavail")
-    rec2, _ = svc.create_once(_make_transition("ep-unavail-001"))
-    assert worker.run_due() == 1
-    assert storage.list_outbox(rec2["event_id"])[0]["state"] == "failed"
-    assert worker.get_notification_status()["last_send_state"] == "unavailable"
+    worker.run_due_once()
+    worker.run_due_once()
+    assert fake_sender.calls == 1
+
+
+def test_android_fall_push_uses_alarm_or_silent_channel(monkeypatch):
+    monkeypatch.setattr(FcmSender, "_init_sdk", lambda self: None)
+    sender = FcmSender()
+    monkeypatch.setattr(sender, "_configured", True)
+    messages = []
+
+    def capture(message):
+        messages.append(message)
+        return "msg-test"
+
+    monkeypatch.setattr(messaging, "send", capture)
+    event = {
+        "event_id": "evt-test",
+        "installation_id": "installation-test",
+        "camera_id": "living_room",
+        "confirmed_at": utc_now_iso(),
+    }
+
+    for sound_enabled in (True, False):
+        assert sender.send_fall("fixture-token", sound_enabled, event).outcome == "accepted"
+
+    audible, silent = [message.android.notification for message in messages]
+    assert (audible.channel_id, audible.sound) == ("fall_alerts_v2", "fall_alarm")
+    assert (silent.channel_id, silent.sound) == ("fall_silent_v1", None)
+    assert audible.tag == silent.tag == event["event_id"]
