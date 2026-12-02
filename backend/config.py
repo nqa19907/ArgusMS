@@ -2,9 +2,8 @@ from __future__ import annotations
 
 import os
 from pathlib import Path
-from typing import Literal
-from pydantic import BaseModel, Field, field_validator
-
+from typing import Any, Literal
+from pydantic import BaseModel, ConfigDict, Field, field_validator
 
 def _load_dotenv_if_present(env_path: str | Path = ".env") -> None:
     path = Path(env_path)
@@ -56,7 +55,10 @@ class AppSettings(BaseModel):
 
 
 class AISettings(BaseModel):
+    model_config = ConfigDict(extra="allow")
+
     mode: Literal["mock", "pretrained"] = "pretrained"
+    model_id: str = "pose-rules-v1"
     pose_weights: str = "models/yolo11n-pose.pt"
     image_size: int = Field(default=480, ge=160, le=1280)
     sample_hz: int = Field(default=10, ge=1, le=60)
@@ -67,6 +69,23 @@ class AISettings(BaseModel):
     recovery_seconds: float = Field(default=3.0, gt=0.0)
     cooldown_seconds: float = Field(default=60.0, ge=0.0)
 
+    def get(self, key: str, default: Any = None) -> Any:
+        return self.model_dump().get(key, default)
+
+    def __getitem__(self, key: str) -> Any:
+        return self.model_dump()[key]
+
+    def __contains__(self, key: object) -> bool:
+        return isinstance(key, str) and key in self.model_dump()
+
+    def items(self):
+        return self.model_dump().items()
+
+    def keys(self):
+        return self.model_dump().keys()
+
+    def values(self):
+        return self.model_dump().values()
 
 def load_settings(
     app_yaml: str | Path = "configs/app.yaml",

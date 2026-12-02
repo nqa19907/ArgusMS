@@ -2,10 +2,35 @@ from __future__ import annotations
 
 from dataclasses import dataclass, field
 from datetime import datetime, timezone
+from enum import Enum
 from typing import Literal, Protocol
 import numpy as np
 
 SCHEMA_VERSION = 1
+
+
+class _StrEnum(str, Enum):
+    def __str__(self) -> str:
+        return str(self.value)
+
+
+class AIState(_StrEnum):
+    LOADING = "LOADING"
+    WARMUP = "WARMUP"
+    READY = "READY"
+    DEGRADED = "DEGRADED"
+    ERROR = "ERROR"
+
+
+class CameraState(_StrEnum):
+    STOPPED = "STOPPED"
+    CONNECTING = "CONNECTING"
+    CONNECTED = "CONNECTED"
+    RECONNECTING = "RECONNECTING"
+    ERROR = "ERROR"
+
+
+ScoreKind = Literal["rule_score", "uncalibrated_model_score"]
 
 
 def utc_now() -> datetime:
@@ -43,7 +68,7 @@ class FramePacket:
 class FallCandidate:
     track_id: int
     score: float
-    score_kind: Literal["rule_score", "uncalibrated_model_score"]
+    score_kind: ScoreKind
     valid_pose: bool
     onset_observed: bool
     low_posture: bool
@@ -59,7 +84,7 @@ class DetectionUpdate:
     inference_ms: float
     model_id: str
     warmup_remaining_samples: int = 0
-    ai_state: Literal["LOADING", "WARMUP", "READY", "DEGRADED", "ERROR"] = "READY"
+    ai_state: AIState = AIState.READY
 
 
 @dataclass(frozen=True)
@@ -73,7 +98,7 @@ class StateTransition:
     occurred_at: str = ""
     confirmed_at: str = ""
     score: float = 0.0
-    score_kind: Literal["rule_score", "uncalibrated_model_score"] = "rule_score"
+    score_kind: ScoreKind = "rule_score"
     model_id: str = ""
     reasons: tuple[str, ...] = field(default_factory=tuple)
 
@@ -99,3 +124,15 @@ class FallDetector(Protocol):
 
 class SequenceScorer(Protocol):
     def score(self, window: np.ndarray, validity: np.ndarray) -> float: ...
+
+@dataclass(frozen=True)
+class DetectionUpdate:
+    camera_id: str
+    stream_session_id: str
+    frame_id: int
+    candidates: tuple[FallCandidate, ...]
+    inference_ms: float
+    model_id: str
+    warmup_remaining_samples: int = 0
+    ai_state: AIState = AIState.READY
+    sampled: bool = True

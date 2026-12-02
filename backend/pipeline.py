@@ -1,5 +1,5 @@
 from __future__ import annotations
-
+import inspect
 from collections import deque
 import threading
 import time
@@ -85,15 +85,33 @@ class Pipeline:
         self.latest_jpeg.clear()
         self._emit_ws_status(force=True)
 
+    @staticmethod
+    def _invoke_reset(target: object, arg: str | None) -> None:
+        fn = getattr(target, "reset", None)
+        if fn is None:
+            return
+        sig = inspect.signature(fn)
+        positional = [
+            p for p in sig.parameters.values()
+            if p.kind in (
+                inspect.Parameter.POSITIONAL_ONLY,
+                inspect.Parameter.POSITIONAL_OR_KEYWORD,
+                inspect.Parameter.VAR_POSITIONAL,
+            )
+        ]
+        if len(positional) == 0:
+            fn()
+        else:
+            fn(arg)
+
     def reset_session(self, stream_session_id: str = "") -> None:
         with self._lock:
-            self._detector.reset(stream_session_id)
-            self._state_machine.reset(stream_session_id or None)
+            self._invoke_reset(self._detector, stream_session_id)
+            self._invoke_reset(self._state_machine, stream_session_id or None)
             self._fps_timestamps.clear()
             if self._model_id != "error-unavailable":
                 self._ai_state = "WARMUP"
                 self._warmup_remaining = self.ai_settings.window_samples
-
     def get_ai_status(self) -> dict:
         with self._lock:
             now = time.monotonic()

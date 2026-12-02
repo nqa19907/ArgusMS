@@ -9,6 +9,7 @@ from __future__ import annotations
 
 from dataclasses import dataclass
 from pathlib import Path
+import hashlib
 
 import numpy as np
 
@@ -20,6 +21,23 @@ COCO17_NAMES = (
     "left_wrist", "right_wrist", "left_hip", "right_hip",
     "left_knee", "right_knee", "left_ankle", "right_ankle",
 )
+
+
+def artifact_hash(path: str | Path) -> str:
+    """Hash actual source/model content, including filenames in image sequences."""
+    path = PROJECT_ROOT / Path(path)
+    files = sorted(p for p in path.rglob("*") if p.is_file()) if path.is_dir() else [path]
+    digest = hashlib.sha256()
+    for item in files:
+        if path.is_dir():
+            name = item.relative_to(path).as_posix().encode()
+            digest.update(len(name).to_bytes(8, "big"))
+            digest.update(name)
+            digest.update(item.stat().st_size.to_bytes(8, "big"))
+        with item.open("rb") as stream:
+            for block in iter(lambda: stream.read(1024 * 1024), b""):
+                digest.update(block)
+    return digest.hexdigest()
 
 
 @dataclass(frozen=True)
@@ -67,6 +85,11 @@ class PoseEstimator:
         from ultralytics import YOLO
 
         self._model = YOLO(str(weights), task="pose")
+        if self._model.task != "pose":
+            raise ValueError(f"Expected a pose checkpoint, got {self._model.task!r}")
+        kpt_shape = getattr(self._model.model, "yaml", {}).get("kpt_shape")
+        if kpt_shape is not None and tuple(kpt_shape) != (17, 3):
+            raise ValueError(f"Expected COCO17 keypoints, got {kpt_shape}")
         self.device = device
         self.image_size = image_size
         self.tracker = tracker

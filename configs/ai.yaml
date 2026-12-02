@@ -1,10 +1,57 @@
+# Cấu hình AI theo docs/plan.md, mục 2, 4 và 8.
+# Đường dẫn tương đối được resolve từ root project, không từ thư mục configs.
+# Các ngưỡng là điểm bắt đầu thử nghiệm; chỉ hiệu chỉnh trên validation.
+# Không lưu URL RTSP hoặc thông tin bí mật trong file này.
+
+# pretrained uses YOLO pose and temporal fall rules.
 mode: pretrained
+
 pose_weights: models/yolo11n-pose.pt
+# SHA-256 of yolo11n-pose.pt from ultralytics/assets v8.3.0.
+pose_weights_sha256: 869e83fcdffdc7371fa4e34cd8e51c838cc729571d1635e5141e3075e9319dc0
+device: cpu
 image_size: 480
+tracker: bytetrack.yaml
+pose_schema: COCO17
+
+# Dùng chung cho trích xuất dữ liệu, training và runtime.
+# Lấy mẫu theo timestamp; không đếm lại cùng frame_id để lấp cửa sổ.
+# Khi đổi nhịp/cửa sổ, phải kiểm metadata và train/đánh giá lại nhánh A.
 sample_hz: 10
 window_samples: 30
 max_pose_gap_seconds: 0.3
 min_valid_window_fraction: 0.8
-confirmation_seconds: 2.0
+
+# Xác nhận bằng dữ liệu hợp lệ sau onset; gap không được cộng vào thời gian.
+# Gap > max_pose_gap_seconds hủy xác nhận đang dở và bắt đầu warmup.
+confirmation_seconds: 0.1
 recovery_seconds: 3.0
-cooldown_seconds: 60
+cooldown_seconds: 10
+
+# Ngưỡng thử theo mục 4.3; các phép so sánh góc, tỉ lệ, vận tốc dùng >.
+# Candidate cần onset và ít nhất hai bằng chứng hợp lệ, không chỉ bbox ngang.
+thresholds:
+  torso_angle_degrees: 60.0
+  bbox_aspect_ratio: 0.64
+  # Vận tốc hướng xuống, đơn vị chiều cao đứng tham chiếu/giây, không phải m/s.
+  hip_descent_velocity: 0.7
+  # Biến đổi nhanh trong khoảng thời gian < giá trị này.
+  onset_max_seconds: 1.0
+  # Lịch sử tối thiểu để xét onset trong lúc cửa sổ 30 mẫu đang khởi động.
+  min_onset_history_seconds: 0.5
+  min_candidate_evidence: 2
+  # Dịch chuyển hông xuống theo tỉ lệ chiều cao bbox ở tư thế đứng.
+  min_hip_drop_fraction: 0.12
+  # Nhánh ngã theo hướng camera cần bbox thấp đi và co lại cùng lúc.
+  box_drop_min_top_fraction: 0.25
+  box_drop_max_height_fraction: 0.80
+  box_top_descent_velocity: 0.65
+  # Dung sai của bbox sau onset, chỉ áp dụng khi pose vẫn hợp lệ.
+  low_box_hysteresis_fraction: 0.10
+
+# Hai nhánh dùng chung state machine: một sự kiện cho mỗi episode.
+# Hết cooldown khi vẫn nằm không tạo lại sự kiện; ack trên app không re-arm.
+state_machine:
+  require_onset: true
+  latch_until_recovery: true
+  rearm_requires_recovery_and_cooldown: true
