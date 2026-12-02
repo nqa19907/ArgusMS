@@ -55,11 +55,6 @@ class AlertScreen extends StatelessWidget {
                   Text('Thời điểm xác nhận: ${event.confirmedAt.toLocal()}'),
                   if (event.occurredAt != null)
                     Text('Thời điểm bắt đầu: ${event.occurredAt!.toLocal()}'),
-                  Text('Nguồn nhận: ${entry.source}'),
-                  SelectableText('Event ID: ${event.eventId}'),
-                  if (event.modelId != null) Text('Model: ${event.modelId}'),
-                  if (event.reasons.isNotEmpty)
-                    Text('Bằng chứng: ${event.reasons.join(', ')}'),
                   const SizedBox(height: 24),
                   OutlinedButton.icon(
                     onPressed: entry.silenced ? null : controller.silenceAlert,

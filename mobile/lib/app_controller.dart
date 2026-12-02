@@ -64,6 +64,7 @@ class AppController extends ChangeNotifier {
   bool busy = false;
   bool isDemo = false;
   bool backendOnline = false;
+  bool statusCheckFailed = false;
   (String, bool)? _registeredPush;
   bool _foreground = true;
   bool _disposed = false;
@@ -172,7 +173,7 @@ class AppController extends ChangeNotifier {
       'cursor': _eventCursor,
       'sound_enabled': soundEnabled,
       'entries': [
-        for (final entry in alerts.entries.reversed) entry.toStorage(),
+        for (final entry in alerts.storedEntries.reversed) entry.toStorage(),
       ],
     };
     _alertStateWrite = _alertStateWrite.then((_) async {
@@ -296,10 +297,11 @@ class AppController extends ChangeNotifier {
           ['CONNECTED', 'ERROR', 'STOPPED'].contains(current.cameraState)) {
         cameraPending = false;
         cameraNotice = current.cameraState == 'CONNECTED'
-            ? 'Camera đã có frame. Kiểm tra riêng trạng thái nhận diện.'
-            : 'Backend đã cập nhật trạng thái camera.';
+            ? 'Camera đã kết nối.'
+            : 'Camera chưa kết nối được. Kiểm tra địa chỉ camera rồi thử lại.';
       }
       backendOnline = true;
+      statusCheckFailed = false;
       statusReceivedAt = DateTime.now();
       error = null;
       final pending = _pendingPushOpen;
@@ -307,7 +309,8 @@ class AppController extends ChangeNotifier {
     } catch (e) {
       if (generation != _generation || _disposed) return;
       backendOnline = false;
-      await _handleError(e);
+      statusCheckFailed = true;
+      if (e is ApiException && e.unauthorized) await _handleError(e);
     } finally {
       _refreshing = false;
       _changed();
@@ -457,19 +460,16 @@ class AppController extends ChangeNotifier {
     cameraPending = true;
     cameraRevision++;
     cameraError = null;
-    cameraNotice = 'Đang gửi cấu hình camera…';
+    cameraNotice = null;
     _changed();
     try {
-      final accepted = await api.configureCamera(session, url, label);
+      await api.configureCamera(session, url, label);
       if (generation != _generation || _disposed) return;
-      cameraNotice =
-          'Backend đã nhận yêu cầu ${accepted.requestId}; đang chờ camera có frame.';
+      cameraNotice = 'Đang chờ camera kết nối…';
     } catch (e) {
       if (generation != _generation || _disposed) return;
       cameraPending = false;
-      cameraError = _friendly(e);
-      cameraNotice =
-          'Chưa xác nhận camera đã kết nối. Kiểm tra status trước khi gửi lại.';
+      cameraError = 'Chưa kết nối được camera. Kiểm tra mạng và địa chỉ camera rồi thử lại.';
       if (e is ApiException && e.unauthorized) await _handleError(e);
     } finally {
       cameraBusy = false;
@@ -512,7 +512,14 @@ class AppController extends ChangeNotifier {
         if (page.events.length < ApiClient.eventPageSize) break;
       }
     } catch (e) {
-      if (generation == _generation && !_disposed) await _handleError(e);
+      if (generation == _generation && !_disposed) {
+        if (e is ApiException && e.unauthorized) {
+          await _handleError(e);
+        } else if (backendOnline) {
+          error = 'Chưa cập nhật được lịch sử sự kiện.';
+          _changed();
+        }
+      }
     } finally {
       _syncingEvents = false;
       if (_syncAgain && !_disposed && _foreground) {
@@ -558,6 +565,16 @@ class AppController extends ChangeNotifier {
 
   void openAlert(String eventId) => alerts.open(eventId);
   void closeAlert() => alerts.closeDetail();
+
+  void deleteEvent(String eventId) {
+    alerts.deleteFromHistory(eventId);
+    _saveAlerts();
+  }
+
+  void clearEventHistory() {
+    alerts.clearHistory();
+    _saveAlerts();
+  }
 
   Future<void> previewUnauthorized() async {
     if (pairing != null) {
@@ -704,6 +721,7 @@ class AppController extends ChangeNotifier {
     foregroundPushCount = 0;
     openedPushCount = 0;
     backendOnline = false;
+    statusCheckFailed = false;
     statusReceivedAt = null;
     wsState = 'Chưa kết nối';
     await Future.wait([
