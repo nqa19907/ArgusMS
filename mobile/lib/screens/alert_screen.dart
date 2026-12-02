@@ -20,7 +20,7 @@ class AlertScreen extends StatelessWidget {
           title: Text(event.isTest ? 'THÔNG BÁO THỬ' : 'Sự kiện nghi ngã'),
           leading: IconButton(
             onPressed: controller.closeAlert,
-            tooltip: 'Về trang theo dõi',
+            tooltip: 'Quay lại',
             icon: const Icon(Icons.arrow_back),
           ),
         ),
@@ -92,7 +92,7 @@ class AlertScreen extends StatelessWidget {
                   const SizedBox(height: 16),
                   TextButton(
                     onPressed: controller.closeAlert,
-                    child: const Text('Về trang theo dõi'),
+                    child: const Text('Quay lại'),
                   ),
                 ],
               ),

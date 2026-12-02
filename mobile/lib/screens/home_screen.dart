@@ -1,355 +1,97 @@
 import 'package:material_ui/material_ui.dart';
 
 import '../app_controller.dart';
-import '../widgets/camera_form.dart';
-import '../widgets/camera_view.dart';
+import 'camera_screen.dart';
+import 'history_screen.dart';
+import 'overview_screen.dart';
+import 'settings_screen.dart';
 
-const _cameraLabels = {
-  'STOPPED': 'Chưa bật camera',
-  'CONNECTING': 'Đang kết nối',
-  'CONNECTED': 'Có hình',
-  'RECONNECTING': 'Đang kết nối lại',
-  'ERROR': 'Lỗi camera',
-};
-const _aiLabels = {
-  'LOADING': 'Đang tải',
-  'WARMUP': 'Đang khởi động',
-  'READY': 'Sẵn sàng',
-  'DEGRADED': 'Chất lượng giảm',
-  'ERROR': 'Nhận diện không hoạt động',
-};
+enum _Tab {
+  overview('Theo dõi', Icons.dashboard_outlined, Icons.dashboard),
+  camera('Camera', Icons.videocam_outlined, Icons.videocam),
+  history('Cảnh báo', Icons.notifications_outlined, Icons.notifications),
+  settings('Cài đặt', Icons.settings_outlined, Icons.settings);
+
+  const _Tab(this.label, this.icon, this.selectedIcon);
+  final String label;
+  final IconData icon;
+  final IconData selectedIcon;
+}
 
 class HomeScreen extends StatefulWidget {
   const HomeScreen({super.key, required this.controller});
   final AppController controller;
+
   @override
   State<HomeScreen> createState() => _HomeScreenState();
 }
 
 class _HomeScreenState extends State<HomeScreen> {
-  bool _showPreview = true;
+  _Tab _tab = _Tab.overview;
+
+  void _select(_Tab tab) {
+    if (_tab == tab) return;
+    FocusManager.instance.primaryFocus?.unfocus();
+    setState(() => _tab = tab);
+  }
+
   @override
   Widget build(BuildContext context) {
     final app = widget.controller;
-    final status = app.status;
-    final session = app.pairing;
-    final event = app.lastEvent;
-    final connectionUnavailable =
-        !app.isDemo &&
-        !app.backendOnline &&
-        (app.statusCheckFailed || status != null);
-    return Scaffold(
-      appBar: AppBar(
-        title: Text(app.isDemo ? 'ArgusMS · DEMO' : 'ArgusMS · Theo dõi'),
-        actions: [
-          IconButton(
-            tooltip: 'Làm mới',
-            onPressed: app.isDemo ? app.cycleDemo : () => app.refresh(),
-            icon: const Icon(Icons.refresh),
-          ),
-        ],
-      ),
-      body: SafeArea(
-        child: Center(
-          child: ConstrainedBox(
-            constraints: const BoxConstraints(maxWidth: 720),
-            child: ListView(
-              key: const PageStorageKey('home'),
-              padding: const EdgeInsets.all(20),
-              children: [
-                if (app.isDemo)
-                  _banner(
-                    context,
-                    'DỮ LIỆU MẪU · không kết nối backend, không phải kết quả AI.',
-                  ),
-                if (app.error != null)
-                  _banner(context, app.error!, error: true),
-                if (app.pushEventNotice != null)
-                  _banner(context, app.pushEventNotice!),
-                if (app.alertStorageError != null)
-                  _banner(context, app.alertStorageError!, error: true),
-                if (app.notice != null) _banner(context, app.notice!),
-                _card(context, 'Kết nối', [
-                  Text(
-                    app.isDemo
-                        ? 'Đang xem dữ liệu mẫu'
-                        : app.backendOnline
-                        ? 'Đã kết nối'
-                        : connectionUnavailable
-                        ? 'Chưa kết nối được'
-                        : 'Đang kết nối…',
-                  ),
-                  if (connectionUnavailable)
-                    const Text(
-                      'Kiểm tra kết nối mạng. Ứng dụng sẽ tự thử lại.',
-                    ),
-                  if (connectionUnavailable && status != null)
-                    const Text('Đang hiển thị trạng thái đã lưu gần nhất.'),
-                ]),
-                if (status != null) ...[
-                  _card(context, 'Camera · ${status.cameraId}', [
-                    Text(
-                      '${_cameraLabels[status.cameraState]} (${status.cameraState})',
-                    ),
-                    if (status.lastFrameAgeMs != null)
-                      Text('Tuổi frame gần nhất: ${status.lastFrameAgeMs} ms'),
-                  ]),
-                  _card(context, 'AI', [
-                    Text('${_aiLabels[status.aiState]} (${status.aiState})'),
-                    if (status.aiMode == 'mock' ||
-                        status.modelId.startsWith('mock'))
-                      const Text(
-                        'MOCK: kết quả giả để ghép hệ thống, không phải AI thật.',
-                      ),
-                    Text('FPS xử lý: ${status.processedFps}'),
-                    if (status.cameraState == 'CONNECTED' &&
-                        status.aiState == 'ERROR')
-                      const Text(
-                        'Camera có hình nhưng nhận diện không hoạt động.',
-                      ),
-                  ]),
-                ],
-                _card(context, 'Cấu hình camera', [
-                  CameraForm(
-                    busy: app.cameraBusy,
-                    onSubmit: (url, label) async {
-                      await app.configureCamera(url, label);
-                      return app.cameraError == null;
-                    },
-                  ),
-                  if (app.cameraError != null)
-                    Text(
-                      app.cameraError!,
-                      style: TextStyle(
-                        color: Theme.of(context).colorScheme.error,
-                      ),
-                    ),
-                  if (app.cameraNotice != null) Text(app.cameraNotice!),
-                ]),
-                _card(context, 'Hình camera', [
-                  SwitchListTile(
-                    contentPadding: EdgeInsets.zero,
-                    title: const Text('Mở khung xem'),
-                    value: _showPreview,
-                    onChanged: (value) => setState(() => _showPreview = value),
-                  ),
-                  if (app.isDemo)
-                    const Text(
-                      'Demo không tải hình. Ghép backend thật để xem camera.',
-                    )
-                  else if (session != null)
-                    CameraView(
-                      key: ValueKey(
-                        'camera-${app.cameraRevision}-${session.deviceId}',
-                      ),
-                      session: session,
-                      active:
-                          _showPreview &&
-                          app.foreground &&
-                          app.backendOnline &&
-                          !app.cameraBusy &&
-                          !app.cameraPending &&
-                          [
-                            'CONNECTED',
-                            'RECONNECTING',
-                          ].contains(status?.cameraState),
-                      backendFrameAgeMs: status?.lastFrameAgeMs,
-                      statusReceivedAt: app.statusReceivedAt,
-                      onUnauthorized: () => app.previewUnauthorized(),
-                    ),
-                ]),
-                _card(context, 'Thông báo', [
-                  SwitchListTile(
-                    contentPadding: EdgeInsets.zero,
-                    title: const Text('Âm thanh cảnh báo'),
-                    value: app.soundEnabled,
-                    onChanged: app.setSoundEnabled,
-                  ),
-                  if (!app.isDemo) ..._notificationControls(app),
-                ]),
-                if (app.busy) const LinearProgressIndicator(),
-                if (event != null)
-                  _card(
-                    context,
-                    event.isTest ? 'THÔNG BÁO THỬ' : 'Sự kiện nghi ngã',
-                    [
-                      Text(event.message),
-                      Text('Camera: ${event.cameraId}'),
-                      Text('Thời gian: ${event.confirmedAt.toLocal()}'),
-                      TextButton(
-                        onPressed: () => app.openAlert(event.eventId),
-                        child: const Text('Xem chi tiết cảnh báo'),
-                      ),
-                    ],
-                  ),
-                if (app.alerts.entries.isNotEmpty)
-                  _card(context, 'Sự kiện gần đây', [
-                    Align(
-                      alignment: Alignment.centerRight,
-                      child: TextButton.icon(
-                        onPressed: app.clearEventHistory,
-                        icon: const Icon(Icons.delete_sweep_outlined),
-                        label: const Text('Xóa tất cả sự kiện'),
-                      ),
-                    ),
-                    for (final entry in app.alerts.entries.take(10))
-                      ListTile(
-                        contentPadding: EdgeInsets.zero,
-                        title: Text(
-                          entry.event.isTest
-                              ? 'Thông báo thử'
-                              : 'Sự kiện nghi ngã',
-                        ),
-                        subtitle: Text(
-                          '${entry.event.cameraId} · ${entry.event.confirmedAt.toLocal()}',
-                        ),
-                        trailing: Row(
-                          mainAxisSize: MainAxisSize.min,
-                          children: [
-                            Icon(
-                              entry.acknowledged
-                                  ? Icons.done_all
-                                  : Icons.chevron_right,
-                            ),
-                            IconButton(
-                              tooltip: 'Xóa sự kiện',
-                              onPressed: () =>
-                                  app.deleteEvent(entry.event.eventId),
-                              icon: const Icon(Icons.delete_outline),
-                            ),
-                          ],
-                        ),
-                        onTap: () => app.openAlert(entry.event.eventId),
-                      ),
-                  ]),
-                if (app.isDemo) ...[
-                  OutlinedButton(
-                    onPressed: app.cycleDemo,
-                    child: const Text('Đổi trạng thái mẫu'),
-                  ),
-                  FilledButton(
-                    onPressed: app.demoEvent,
-                    child: const Text('Tạo sự kiện mẫu'),
-                  ),
-                  TextButton(
-                    onPressed: () => app.unpair(localOnly: true),
-                    child: const Text('Thoát demo'),
-                  ),
-                ] else ...[
-                  const SizedBox(height: 12),
-                  OutlinedButton(
-                    onPressed: app.busy ? null : () => _unpair(context),
-                    child: const Text('Hủy ghép thiết bị'),
-                  ),
-                ],
-              ],
-            ),
-          ),
-        ),
-      ),
-    );
-  }
-
-  List<Widget> _notificationControls(AppController app) {
-    final canRetry = app.notifications.ready && app.notifications.allowed;
-    final message = switch ((
-      app.registeringPush,
-      app.notifications.ready,
-      app.notifications.allowed,
-      app.pushSynced,
-    )) {
-      (true, _, _, _) => 'Đang thiết lập thông báo…',
-      (_, false, _, _) => 'Thông báo chưa khả dụng trên thiết bị này.',
-      (_, _, false, _) =>
-        'Bật quyền thông báo trong cài đặt Android để nhận cảnh báo.',
-      (_, _, _, true) => 'Thông báo đã sẵn sàng.',
-      _ => 'Chưa thiết lập xong thông báo. Kiểm tra kết nối mạng rồi thử lại.',
-    };
-    return [
-      Text(message),
-      if (canRetry && !app.pushSynced && !app.registeringPush)
-        FilledButton.tonal(
-          onPressed: app.busy ? null : () => app.registerPush(prompt: false),
-          child: const Text('Thử lại'),
-        ),
-      TextButton(
-        onPressed: () async {
-          final opened = await app.openNotificationSettings();
-          if (opened || !mounted) return;
-          ScaffoldMessenger.of(context).showSnackBar(
-            const SnackBar(
-              content: Text(
-                'Vào Cài đặt Android và bật thông báo cho ArgusMS.',
+    final alertOpen = app.showAlert;
+    final canRefresh = _tab == _Tab.overview || _tab == _Tab.camera;
+    return PopScope(
+      canPop: alertOpen || _tab == _Tab.overview,
+      onPopInvokedWithResult: (didPop, _) {
+        if (!didPop && !alertOpen) _select(_Tab.overview);
+      },
+      child: Scaffold(
+        appBar: AppBar(
+          title: Text(_tab == _Tab.overview ? 'ArgusMS' : _tab.label),
+          actions: [
+            if (canRefresh)
+              IconButton(
+                tooltip: app.isDemo ? 'Đổi trạng thái mẫu' : 'Làm mới',
+                onPressed: app.isDemo ? app.cycleDemo : app.refresh,
+                icon: const Icon(Icons.refresh),
               ),
-            ),
-          );
-        },
-        child: const Text('Mở cài đặt thông báo Android'),
-      ),
-    ];
-  }
-
-  Future<void> _unpair(BuildContext context) async {
-    final choice = await showDialog<String>(
-      context: context,
-      builder: (context) => AlertDialog(
-        title: const Text('Hủy ghép thiết bị?'),
-        content: const Text(
-          'Thu hồi trên backend sẽ ngừng gửi đến thiết bị này. '
-          'Nếu chọn chỉ quên trên app khi offline, cần nhờ SV2 thu hồi phía server sau.',
+          ],
         ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(context),
-            child: const Text('Giữ lại'),
-          ),
-          TextButton(
-            onPressed: () => Navigator.pop(context, 'local'),
-            child: const Text('Chỉ quên trên app'),
-          ),
-          FilledButton(
-            onPressed: () => Navigator.pop(context, 'server'),
-            child: const Text('Thu hồi trên backend'),
-          ),
-        ],
-      ),
-    );
-    if (choice != null) {
-      await widget.controller.unpair(localOnly: choice == 'local');
-    }
-  }
-
-  Widget _card(BuildContext context, String title, List<Widget> children) =>
-      Card(
-        margin: const EdgeInsets.only(bottom: 16),
-        child: Padding(
-          padding: const EdgeInsets.all(18),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
+        body: SafeArea(
+          bottom: false,
+          child: IndexedStack(
+            index: _tab.index,
             children: [
-              Text(title, style: Theme.of(context).textTheme.titleLarge),
-              const SizedBox(height: 10),
-              ...children.map(
-                (child) => Padding(
-                  padding: const EdgeInsets.only(bottom: 6),
-                  child: child,
-                ),
+              OverviewScreen(
+                controller: app,
+                openCamera: () => _select(_Tab.camera),
+                openHistory: () => _select(_Tab.history),
+                openSettings: () => _select(_Tab.settings),
               ),
+              CameraScreen(
+                controller: app,
+                visible: !alertOpen && _tab == _Tab.camera,
+              ),
+              HistoryScreen(controller: app),
+              SettingsScreen(controller: app),
             ],
           ),
         ),
-      );
-
-  Widget _banner(BuildContext context, String text, {bool error = false}) =>
-      Container(
-        margin: const EdgeInsets.only(bottom: 16),
-        padding: const EdgeInsets.all(14),
-        decoration: BoxDecoration(
-          borderRadius: BorderRadius.circular(12),
-          color: error
-              ? Theme.of(context).colorScheme.errorContainer
-              : Theme.of(context).colorScheme.secondaryContainer,
+        bottomNavigationBar: NavigationBar(
+          height: 68,
+          selectedIndex: _tab.index,
+          onDestinationSelected: (index) => _select(_Tab.values[index]),
+          destinations: [
+            for (final tab in _Tab.values)
+              NavigationDestination(
+                key: ValueKey('tab-${tab.name}'),
+                icon: Icon(tab.icon),
+                selectedIcon: Icon(tab.selectedIcon),
+                label: tab.label,
+              ),
+          ],
         ),
-        child: Text(text),
-      );
+      ),
+    );
+  }
 }

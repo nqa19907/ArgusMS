@@ -1,0 +1,106 @@
+import 'package:material_ui/material_ui.dart';
+
+import '../app_controller.dart';
+import '../widgets/camera_form.dart';
+import '../widgets/camera_view.dart';
+import '../widgets/monitor_page.dart';
+
+class CameraScreen extends StatefulWidget {
+  const CameraScreen({
+    super.key,
+    required this.controller,
+    required this.visible,
+  });
+
+  final AppController controller;
+  final bool visible;
+
+  @override
+  State<CameraScreen> createState() => _CameraScreenState();
+}
+
+class _CameraScreenState extends State<CameraScreen> {
+  bool _showPreview = true;
+
+  @override
+  Widget build(BuildContext context) {
+    final app = widget.controller;
+    final session = app.pairing;
+    final status = app.status;
+    final cameraState = status?.cameraState;
+    final connectionStatus = !app.isDemo && !app.backendOnline
+        ? app.statusCheckFailed
+              ? 'Chưa kết nối được với hệ thống'
+              : 'Đang kết nối với hệ thống…'
+        : cameraStatusLabel(cameraState);
+
+    return MonitorPage(
+      children: [
+        MonitorSection(
+          icon: Icons.videocam_outlined,
+          title: 'Hình camera',
+          children: [
+            Text(connectionStatus),
+            if (app.isDemo)
+              const Padding(
+                padding: EdgeInsets.only(top: 8),
+                child: Text('Chế độ mẫu không có hình camera.'),
+              )
+            else if (session != null) ...[
+              SwitchListTile(
+                contentPadding: EdgeInsets.zero,
+                title: const Text('Mở khung xem'),
+                value: _showPreview,
+                onChanged: (value) => setState(() => _showPreview = value),
+              ),
+              CameraView(
+                key: ValueKey(
+                  'camera-${app.cameraRevision}-${session.deviceId}',
+                ),
+                session: session,
+                active:
+                    widget.visible &&
+                    _showPreview &&
+                    app.foreground &&
+                    app.backendOnline &&
+                    !app.cameraBusy &&
+                    !app.cameraPending &&
+                    (cameraState == 'CONNECTED' ||
+                        cameraState == 'RECONNECTING'),
+                backendFrameAgeMs: status?.lastFrameAgeMs,
+                statusReceivedAt: app.statusReceivedAt,
+                onUnauthorized: app.previewUnauthorized,
+              ),
+            ],
+          ],
+        ),
+        MonitorSection(
+          icon: Icons.tune,
+          title: 'Cấu hình camera',
+          children: [
+            CameraForm(
+              busy: app.cameraBusy,
+              onSubmit: (url, label) async {
+                await app.configureCamera(url, label);
+                return app.cameraError == null;
+              },
+            ),
+            if (app.cameraError case final String message)
+              Padding(
+                padding: const EdgeInsets.only(top: 8),
+                child: Text(
+                  message,
+                  style: TextStyle(color: Theme.of(context).colorScheme.error),
+                ),
+              ),
+            if (app.cameraNotice case final String message)
+              Padding(
+                padding: const EdgeInsets.only(top: 8),
+                child: Text(message),
+              ),
+          ],
+        ),
+      ],
+    );
+  }
+}

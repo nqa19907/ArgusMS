@@ -40,6 +40,8 @@ Future<void> _show(
   Finder target,
 ) async {
   await tester.pumpWidget(ArgusApp(controller: app, initialize: false));
+  await tester.tap(find.byKey(const ValueKey('tab-settings')));
+  await tester.pumpAndSettle();
   await tester.scrollUntilVisible(
     target,
     250,

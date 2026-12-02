@@ -34,6 +34,7 @@ void main() {
       await tester.pumpWidget(ArgusApp(controller: app));
       final first = await _pair(tester, app, 18764);
 
+      await _tap(tester, find.byKey(const ValueKey('tab-camera')));
       final camera = find.byType(CameraForm);
       await _reveal(tester, camera);
       final url = find
@@ -78,7 +79,7 @@ void main() {
         isNotNull,
       );
 
-      await tester.tap(find.byTooltip('Về trang theo dõi'));
+      await tester.tap(find.byTooltip('Quay lại'));
       await tester.pump();
       tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.inactive);
       tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.hidden);
@@ -155,7 +156,7 @@ void main() {
       );
       expect(app.lastEvent?.eventId, secondEventId);
       expect(app.lastEvent?.installationId, second.installationId);
-      await tester.tap(find.byTooltip('Về trang theo dõi'));
+      await tester.tap(find.byTooltip('Quay lại'));
       await tester.pumpAndSettle();
       await tester.pumpWidget(const SizedBox.shrink());
     },
