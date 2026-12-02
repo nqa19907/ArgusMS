@@ -165,46 +165,9 @@ class _HomeScreenState extends State<HomeScreen> {
                     value: app.soundEnabled,
                     onChanged: app.setSoundEnabled,
                   ),
-                  if (!app.isDemo) ...[
-                    Text(app.notifications.state),
-                    if (app.pushError != null) Text(app.pushError!),
-                    Text('FCM đã nhận khi app mở: ${app.foregroundPushCount}'),
-                    Text('Lần mở từ notification: ${app.openedPushCount}'),
-                    Text(
-                      app.pushSynced
-                          ? 'Backend đã lưu cài đặt âm thanh cho thông báo nền.'
-                          : 'Đang dùng cài đặt âm thanh trên app. Thông báo nền còn chờ đồng bộ với backend.',
-                    ),
-                    if (status != null)
-                      Text('Lần gửi của backend: ${status.lastSendState}'),
-                    const SizedBox(height: 8),
-                    FilledButton.tonal(
-                      onPressed:
-                          app.registeringPush ||
-                              app.busy ||
-                              !app.notifications.ready
-                          ? null
-                          : () => app.registerPush(),
-                      child: Text(
-                        app.registeringPush
-                            ? 'Đang đăng ký…'
-                            : 'Bật / đăng ký lại thông báo',
-                      ),
-                    ),
-                    OutlinedButton(
-                      onPressed: app.busy || !app.pushSynced
-                          ? null
-                          : () => app.sendTest(),
-                      child: const Text('Yêu cầu backend gửi thử'),
-                    ),
-                    TextButton(
-                      onPressed: app.openNotificationSettings,
-                      child: const Text('Mở cài đặt thông báo Android'),
-                    ),
-                  ],
+                  if (!app.isDemo) ..._notificationControls(app),
                 ]),
-                if (app.busy || app.registeringPush)
-                  const LinearProgressIndicator(),
+                if (app.busy) const LinearProgressIndicator(),
                 if (event != null)
                   _card(
                     context,
@@ -285,6 +248,45 @@ class _HomeScreenState extends State<HomeScreen> {
         ),
       ),
     );
+  }
+
+  List<Widget> _notificationControls(AppController app) {
+    final canRetry = app.notifications.ready && app.notifications.allowed;
+    final message = switch ((
+      app.registeringPush,
+      app.notifications.ready,
+      app.notifications.allowed,
+      app.pushSynced,
+    )) {
+      (true, _, _, _) => 'Đang thiết lập thông báo…',
+      (_, false, _, _) => 'Thông báo chưa khả dụng trên thiết bị này.',
+      (_, _, false, _) =>
+        'Bật quyền thông báo trong cài đặt Android để nhận cảnh báo.',
+      (_, _, _, true) => 'Thông báo đã sẵn sàng.',
+      _ => 'Chưa thiết lập xong thông báo. Kiểm tra kết nối mạng rồi thử lại.',
+    };
+    return [
+      Text(message),
+      if (canRetry && !app.pushSynced && !app.registeringPush)
+        FilledButton.tonal(
+          onPressed: app.busy ? null : () => app.registerPush(prompt: false),
+          child: const Text('Thử lại'),
+        ),
+      TextButton(
+        onPressed: () async {
+          final opened = await app.openNotificationSettings();
+          if (opened || !mounted) return;
+          ScaffoldMessenger.of(context).showSnackBar(
+            const SnackBar(
+              content: Text(
+                'Vào Cài đặt Android và bật thông báo cho ArgusMS.',
+              ),
+            ),
+          );
+        },
+        child: const Text('Mở cài đặt thông báo Android'),
+      ),
+    ];
   }
 
   Future<void> _unpair(BuildContext context) async {

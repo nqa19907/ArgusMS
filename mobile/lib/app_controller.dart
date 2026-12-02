@@ -594,12 +594,12 @@ class AppController extends ChangeNotifier {
     unawaited(registerPush(prompt: false));
   }
 
-  Future<void> openNotificationSettings() async {
+  Future<bool> openNotificationSettings() async {
     try {
       await notifications.openSettings();
+      return true;
     } catch (_) {
-      pushError = 'Không mở được Cài đặt. Vào phần Thông báo của ArgusMS trong Android.';
-      _changed();
+      return false;
     }
   }
 
