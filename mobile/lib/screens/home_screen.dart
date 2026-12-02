@@ -34,12 +34,16 @@ class _HomeScreenState extends State<HomeScreen> {
     final status = app.status;
     final session = app.pairing;
     final event = app.lastEvent;
+    final connectionUnavailable =
+        !app.isDemo &&
+        !app.backendOnline &&
+        (app.statusCheckFailed || status != null);
     return Scaffold(
       appBar: AppBar(
         title: Text(app.isDemo ? 'ArgusMS · DEMO' : 'ArgusMS · Theo dõi'),
         actions: [
           IconButton(
-            tooltip: 'Làm mới status',
+            tooltip: 'Làm mới',
             onPressed: app.isDemo ? app.cycleDemo : () => app.refresh(),
             icon: const Icon(Icons.refresh),
           ),
@@ -66,35 +70,22 @@ class _HomeScreenState extends State<HomeScreen> {
                   _banner(context, app.alertStorageError!, error: true),
                 if (app.notice != null) _banner(context, app.notice!),
                 _card(context, 'Kết nối', [
-                  if (session != null) Text('Backend: ${session.server}'),
                   Text(
                     app.isDemo
-                        ? 'Backend: demo offline'
+                        ? 'Đang xem dữ liệu mẫu'
                         : app.backendOnline
-                        ? 'HTTP: đã nhận status'
-                        : 'HTTP: chưa có status mới / mất kết nối',
+                        ? 'Đã kết nối'
+                        : connectionUnavailable
+                        ? 'Chưa kết nối được'
+                        : 'Đang kết nối…',
                   ),
-                  Text('WebSocket: ${app.wsState}'),
-                  if (session != null &&
-                      !app.backendOnline &&
-                      (status != null || app.error != null))
+                  if (connectionUnavailable)
                     const Text(
-                      'Nếu backend chạy trong mạng nội bộ, kết nối lại Wi-Fi của hệ thống để cập nhật trạng thái và xem camera.',
+                      'Kiểm tra kết nối mạng. Ứng dụng sẽ tự thử lại.',
                     ),
-                  if (app.statusReceivedAt != null)
-                    Text('Lần nhận status: ${app.statusReceivedAt!.toLocal()}'),
-                  if (!app.backendOnline && status != null && !app.isDemo)
-                    const Text(
-                      'Dữ liệu bên dưới là lần nhận trước; chưa xác nhận trạng thái hiện tại.',
-                    ),
+                  if (connectionUnavailable && status != null)
+                    const Text('Đang hiển thị trạng thái đã lưu gần nhất.'),
                 ]),
-                if (status == null)
-                  const Padding(
-                    padding: EdgeInsets.all(20),
-                    child: Text(
-                      'Đang chờ status. App sẽ tự thử lại khi đang mở.',
-                    ),
-                  ),
                 if (status != null) ...[
                   _card(context, 'Camera · ${status.cameraId}', [
                     Text(
@@ -102,10 +93,6 @@ class _HomeScreenState extends State<HomeScreen> {
                     ),
                     if (status.lastFrameAgeMs != null)
                       Text('Tuổi frame gần nhất: ${status.lastFrameAgeMs} ms'),
-                    if (app.cameraPending)
-                      const Text(
-                        'Đang chờ camera kết nối sau yêu cầu cấu hình; chưa xác nhận có hình.',
-                      ),
                   ]),
                   _card(context, 'AI', [
                     Text('${_aiLabels[status.aiState]} (${status.aiState})'),
