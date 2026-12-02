@@ -25,49 +25,46 @@ class FcmSender:
         return path.strip()
 
     def is_configured(self) -> bool:
-        return self._configured
+        path = self._resolve_credentials_path()
+        return bool(path and Path(path).is_file())
 
-    @property
-    def last_send_state(self) -> str:
-        return self._last_send_state
+    def _ensure_initialized(self) -> tuple[bool, str | None]:
+        if self._app is not None:
+            return True, None
+        with self._init_lock:
+            if self._app is not None:
+                return True, None
+            cred_path = self._resolve_credentials_path()
+            if not cred_path or not Path(cred_path).is_file():
+                self._init_error = "Firebase credentials not configured"
+                return False, self._init_error
+            try:
+                import firebase_admin
+                from firebase_admin import credentials
 
-    def send_fall(self, push_token: str, sound_enabled: bool, event_payload: dict) -> FcmSendResult:
-        if not self._configured:
-            self._last_send_state = "unavailable"
-            return FcmSendResult(outcome="unavailable", error_message="Firebase credentials not configured")
+                if firebase_admin._apps:
+                    self._app = firebase_admin.get_app()
+                else:
+                    cred = credentials.Certificate(cred_path)
+                    self._app = firebase_admin.initialize_app(cred)
+                self._init_error = None
+                return True, None
+            except Exception as exc:
+                self._init_error = f"Firebase init failed: {exc}"
+                return False, self._init_error
 
-        is_test = bool(event_payload.get("is_test", False))
-        title = "Thông báo thử FallGuard" if is_test else "Cảnh báo giám sát"
-        body = (
-            "Đây là thông báo thử kết nối từ hệ thống."
-            if is_test
-            else "Có sự kiện nghi ngã cần kiểm tra. Mở ứng dụng để xem."
-        )
-        # Earlier Android clients already created fall_alerts_v1 with default sound.
-        channel_id = "fall_alerts_v2" if sound_enabled else "fall_silent_v1"
+    def send_fall(
+        self,
+        endpoint: PushEndpoint,
+        event_payload: dict,
+        sound_enabled: bool = True,
+    ) -> PushResult:
+        if not endpoint.value:
+            return PushResult(outcome="unregistered", error="Empty push endpoint")
 
-        msg = messaging.Message(
-            token=push_token,
-            notification=messaging.Notification(title=title, body=body),
-            data={
-                "event_id": str(event_payload["event_id"]),
-                "installation_id": str(event_payload["installation_id"]),
-                "camera_id": str(event_payload["camera_id"]),
-                "schema_version": str(event_payload.get("schema_version", 1)),
-                "type": str(event_payload.get("type", "fall.confirmed")),
-                "confirmed_at": str(event_payload["confirmed_at"]),
-                "is_test": str(is_test).lower(),
-            },
-            android=messaging.AndroidConfig(
-                priority="high",
-                ttl=timedelta(seconds=60),
-                notification=messaging.AndroidNotification(
-                    channel_id=channel_id,
-                    sound="fall_alarm" if sound_enabled else None,
-                    tag=str(event_payload["event_id"]),
-                ),
-            ),
-        )
+        ok, err = self._ensure_initialized()
+        if not ok:
+            return PushResult(outcome="unavailable", error=err)
 
         try:
             from firebase_admin import messaging
@@ -84,9 +81,10 @@ class FcmSender:
             body = (
                 "Đây là thông báo thử từ máy chủ FallGuard."
                 if is_test
-                else "Có sự kiện cần kiểm tra. Mở ứng dụng để xem."
+                else "Có sự kiện nghi ngã cần kiểm tra. Mở ứng dụng để xem."
             )
-            channel_id = "fall_alerts_v1" if sound_enabled else "fall_silent_v1"
+            # Earlier Android clients already created fall_alerts_v1 with default sound.
+            channel_id = "fall_alerts_v2" if sound_enabled else "fall_silent_v1"
 
             message = messaging.Message(
                 token=endpoint.value,
@@ -105,6 +103,7 @@ class FcmSender:
                     ttl=timedelta(seconds=self.ttl_seconds),
                     notification=messaging.AndroidNotification(
                         channel_id=channel_id,
+                        sound="fall_alarm" if sound_enabled else None,
                         tag=event_id,
                     ),
                 ),
@@ -131,4 +130,20 @@ class FcmSender:
             "confirmed_at": utc_now_iso(),
             "is_test": True,
         }
-        return self.send_fall(push_token, sound_enabled, payload)
+        return self.send_fall(endpoint=endpoint, event_payload=payload, sound_enabled=sound_enabled)
+
+    @staticmethod
+    def _classify_exception(exc: Exception) -> PushResult:
+        name = type(exc).__name__
+        msg = str(exc)
+        low = msg.lower()
+
+        if (
+            name in ("UnregisteredError", "SenderIdMismatchError")
+            or "not a valid fcm registration token" in low
+            or "requested entity was not found" in low
+        ):
+            return PushResult(outcome="unregistered", error=msg)
+        if name in ("ThirdPartyAuthError", "PermissionDeniedError") or ("permission" in low and "denied" in low):
+            return PushResult(outcome="unavailable", error=msg)
+        return PushResult(outcome="transient_error", error=msg)
