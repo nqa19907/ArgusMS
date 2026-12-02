@@ -97,6 +97,7 @@ class FcmSender:
                     "type": event_type,
                     "confirmed_at": confirmed_at,
                     "is_test": str(is_test).lower(),
+                    "click_action": "FLUTTER_NOTIFICATION_CLICK",
                 },
                 android=messaging.AndroidConfig(
                     priority="high",
@@ -105,6 +106,8 @@ class FcmSender:
                         channel_id=channel_id,
                         sound="fall_alarm" if sound_enabled else None,
                         tag=event_id,
+                        visibility="public",
+                        click_action="FLUTTER_NOTIFICATION_CLICK",
                     ),
                 ),
             )
