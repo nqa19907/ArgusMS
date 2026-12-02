@@ -12,7 +12,7 @@ from backend.api.stream import stream_router
 from backend.api.ws import ConnectionHub, ws_router
 from backend.camera.reader import CameraReader
 from backend.config import AISettings, AppSettings, load_settings
-from backend.contracts import FallDetector
+from backend.ai.interface import FallDetector
 from backend.pipeline import Pipeline
 from backend.storage import Storage
 

@@ -1,87 +1,74 @@
-import inspect
+"""Construct detectors from the AI configuration."""
+
+from __future__ import annotations
+
+from collections.abc import Mapping
+import hashlib
+import json
 from pathlib import Path
 from typing import Any
+
+import yaml
+
+from backend.ai.interface import FallDetector
 from backend.ai.mock import MockDetector
+from backend.ai.pose import PROJECT_ROOT, PoseEstimator, artifact_hash
+from backend.ai.pretrained import PretrainedDetector
+from backend.ai.features import FEATURE_VERSION, WINDOW_SAMPLES
 from backend.config import AISettings
-from backend.contracts import DetectionUpdate, FallDetector, FramePacket
 
 
-class ErrorDetector:
-    """Safe fallback detector when pretrained weights or adapter cannot be loaded."""
-
-    def __init__(self, reason: str) -> None:
-        self.model_id = "error-unavailable"
-        self.reason = reason
-
-    def process(self, packet: FramePacket) -> DetectionUpdate:
-        return DetectionUpdate(
-            camera_id=packet.camera_id,
-            stream_session_id=packet.stream_session_id,
-            frame_id=packet.frame_id,
-            candidates=(),
-            inference_ms=0.0,
-            model_id=self.model_id,
-            warmup_remaining_samples=0,
-            ai_state="ERROR",
-        )
-
-    def reset(self, stream_session_id: str) -> None:
-        pass
-
-    def close(self) -> None:
-        pass
+def config_fingerprint(settings: Mapping[str, Any]) -> str:
+    """Identify the same configuration whether read from YAML or from the backend."""
+    normalized = AISettings.model_validate(settings).model_dump()
+    return hashlib.sha256(json.dumps(normalized, sort_keys=True).encode()).hexdigest()
 
 
-def _build_by_signature(cls: Any, available_kwargs: dict[str, Any]) -> Any:
-    sig = inspect.signature(cls.__init__)
-    kwargs: dict[str, Any] = {}
-    for name, param in sig.parameters.items():
-        if name == "self":
-            continue
-        if name in available_kwargs:
-            kwargs[name] = available_kwargs[name]
-        elif param.default is inspect.Parameter.empty and param.kind not in (
-            inspect.Parameter.VAR_POSITIONAL,
-            inspect.Parameter.VAR_KEYWORD,
-        ):
-            raise TypeError(f"{cls.__name__}.__init__ requires unhandled argument '{name}'")
-    return cls(**kwargs)
+def load_settings(path: str | Path = "configs/ai.yaml") -> dict[str, Any]:
+    path = Path(path)
+    if not path.is_absolute():
+        path = PROJECT_ROOT / path
+    with path.open(encoding="utf-8") as stream:
+        settings = yaml.safe_load(stream)
+    if not isinstance(settings, dict):
+        raise ValueError("AI configuration must be a YAML mapping")
+    if settings.get("pose_schema", "COCO17") != "COCO17":
+        raise ValueError("Only pose_schema=COCO17 is supported")
+    return settings
 
 
-def create_detector(ai_settings: AISettings) -> FallDetector:
-    if ai_settings.mode == "mock":
-        return MockDetector(trigger_fall=False)
+def create_pose_estimator(settings: Mapping[str, Any]) -> PoseEstimator:
+    return PoseEstimator(**{key: settings[key] for key in (
+        "pose_weights", "device", "image_size", "tracker", "keypoint_confidence"
+    ) if key in settings})
 
-    weights_path = Path(ai_settings.pose_weights)
-    if not weights_path.exists():
-        return ErrorDetector(reason=f"Missing pose weights at {weights_path}")
 
+class ModelUnavailable(RuntimeError):
+    """The configured pose model could not be opened or verified."""
+
+
+def create_detector(settings: Mapping[str, Any]) -> FallDetector:
+    """Create once per inference worker."""
+    mode = settings.get("mode", "pretrained")
+    if mode == "mock":
+        return MockDetector()
+    if mode != "pretrained":
+        raise ValueError(f"Unsupported detector mode: {mode!r}; expected mock or pretrained")
+    if settings.get("window_samples", WINDOW_SAMPLES) != WINDOW_SAMPLES:
+        raise ValueError(f"{FEATURE_VERSION} requires {WINDOW_SAMPLES} samples")
+    config_hash = config_fingerprint({**settings, "mode": mode})
+    weights = PROJECT_ROOT / Path(settings.get("pose_weights", "models/yolo11n-pose.pt"))
     try:
-        from backend.ai.pose import PoseEstimator
-        from backend.ai.pretrained import PretrainedDetector
-
-        estimator = _build_by_signature(
-            PoseEstimator,
-            {
-                "weights_path": str(weights_path),
-                "pose_weights": str(weights_path),
-                "weights": str(weights_path),
-                "model_path": str(weights_path),
-                "image_size": ai_settings.image_size,
-                "imgsz": ai_settings.image_size,
-                "settings": ai_settings,
-                "ai_settings": ai_settings,
-            },
-        )
-        return _build_by_signature(
-            PretrainedDetector,
-            {
-                "estimator": estimator,
-                "pose_estimator": estimator,
-                "settings": ai_settings,
-                "ai_settings": ai_settings,
-                "model_id": ai_settings.model_id,
-            },
-        )
+        digest = artifact_hash(weights)
+        expected = settings.get("pose_weights_sha256")
+        if expected and digest != expected:
+            raise ValueError(f"SHA-256 mismatch for {weights}")
+        estimator = create_pose_estimator(settings)
     except Exception as exc:
-        return ErrorDetector(reason=f"Failed to load PretrainedDetector: {exc}")
+        raise ModelUnavailable(f"MODEL_UNAVAILABLE: {weights}: {exc}") from exc
+    try:
+        model_id = f"{weights.stem}:{digest}:{FEATURE_VERSION}:rules-v2:{config_hash[:12]}"
+        return PretrainedDetector(estimator, settings, model_id)
+    except Exception:
+        estimator.close()
+        raise

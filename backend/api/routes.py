@@ -93,7 +93,7 @@ def get_status(
     return {
         "schema_version": SCHEMA_VERSION,
         "installation_id": device.installation_id,
-        "camera": pipeline.reader.get_status(),
+        "camera": pipeline.get_camera_status(),
         "ai": pipeline.get_ai_status(),
         "notifications": outbox_worker.get_notification_status(),
     }
@@ -184,7 +184,7 @@ def update_device_push(
     storage = request.app.state.storage
     ok = storage.update_device_push(
         device_id=device_id,
-        push_kind=payload.push_kind,
+        push_kind="fcm_token" if payload.push_kind == "fcm" else payload.push_kind,
         push_value=payload.push_value,
         sound_enabled=payload.sound_enabled,
     )
