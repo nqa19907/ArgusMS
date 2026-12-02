@@ -10,16 +10,17 @@ class MockDetector:
     def process(self, packet: FramePacket) -> DetectionUpdate:
         t0 = time.perf_counter()
         if self.trigger_fall:
-            candidate = FallCandidate(
-                track_id=1,
-                score=0.88,
-                score_kind="rule_score",
-                valid_pose=True,
-                onset_observed=True,
-                low_posture=True,
-                reasons=("rapid_descent", "low_posture_sustained"),
+            candidates = (
+                FallCandidate(
+                    track_id=1,
+                    score=0.88,
+                    score_kind="rule_score",
+                    valid_pose=True,
+                    onset_observed=True,
+                    low_posture=True,
+                    reasons=("rapid_descent", "low_posture_sustained"),
+                ),
             )
-            candidates = (candidate,)
         else:
             candidates = (
                 FallCandidate(

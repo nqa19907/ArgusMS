@@ -1,9 +1,9 @@
-from typing import Protocol
-from backend.contracts import DetectionUpdate, FallCandidate, FramePacket
+from backend.contracts import DetectionUpdate, FallCandidate, FallDetector, FramePacket, SequenceScorer
 
-
-class SequenceScorer(Protocol):
-    def score_track(self, track_id: int, window_features: object) -> FallCandidate: ...
-
-
-__all__ = ["DetectionUpdate", "FallCandidate", "FramePacket", "SequenceScorer"]
+__all__ = [
+    "FramePacket",
+    "FallCandidate",
+    "DetectionUpdate",
+    "FallDetector",
+    "SequenceScorer",
+]

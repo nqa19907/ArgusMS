@@ -1,42 +1,29 @@
-from dataclasses import dataclass
+from __future__ import annotations
+
 from datetime import timedelta
 import os
-from typing import Literal
-import firebase_admin
-from firebase_admin import credentials, messaging
-
-
-@dataclass(frozen=True)
-class FcmSendResult:
-    outcome: Literal["accepted", "unregistered", "transient_error", "unavailable"]
-    provider_message_id: str | None = None
-    error_message: str | None = None
+from pathlib import Path
+import threading
+import uuid
+from backend.contracts import PushEndpoint, PushResult, SCHEMA_VERSION, utc_now_iso
 
 
 class FcmSender:
-    def __init__(self, credential_path: str = "") -> None:
-        self.credential_path = credential_path or os.getenv("GOOGLE_APPLICATION_CREDENTIALS", "")
-        self._configured = False
-        self._last_send_state: str = "idle"
-        self._init_sdk()
+    """Firebase Admin SDK sender for FallGuard alerts (backend-only credentials)."""
 
-    def _init_sdk(self) -> None:
-        if firebase_admin._apps:
-            self._configured = True
-            return
-        if not self.credential_path or not os.path.exists(self.credential_path):
-            self._configured = False
-            self._last_send_state = "unavailable"
-            return
-        try:
-            cred = credentials.Certificate(self.credential_path)
-            firebase_admin.initialize_app(cred)
-            self._configured = True
-        except Exception:
-            self._configured = False
-            self._last_send_state = "unavailable"
+    def __init__(self, credentials_path: str | None = None, ttl_seconds: int = 60) -> None:
+        self._explicit_cred_path = credentials_path
+        self.ttl_seconds = ttl_seconds
+        self._init_lock = threading.Lock()
+        self._app = None
+        self._init_error: str | None = None
 
-    @property
+    def _resolve_credentials_path(self) -> str | None:
+        path = self._explicit_cred_path or os.getenv("GOOGLE_APPLICATION_CREDENTIALS")
+        if not path:
+            return None
+        return path.strip()
+
     def is_configured(self) -> bool:
         return self._configured
 
@@ -83,25 +70,65 @@ class FcmSender:
         )
 
         try:
-            msg_id = messaging.send(msg)
-            self._last_send_state = "accepted"
-            return FcmSendResult(outcome="accepted", provider_message_id=msg_id)
-        except Exception as exc:
-            err_text = str(exc)
-            if "UNREGISTERED" in err_text.upper() or "NOT_FOUND" in err_text.upper():
-                self._last_send_state = "unregistered"
-                return FcmSendResult(outcome="unregistered", error_message=err_text)
-            self._last_send_state = "transient_error"
-            return FcmSendResult(outcome="transient_error", error_message=err_text)
+            from firebase_admin import messaging
 
-    def send_test(self, push_token: str, sound_enabled: bool, installation_id: str, camera_id: str, event_id: str, confirmed_at: str) -> FcmSendResult:
+            is_test = bool(event_payload.get("is_test", False))
+            event_id = str(event_payload.get("event_id", ""))
+            installation_id = str(event_payload.get("installation_id", ""))
+            camera_id = str(event_payload.get("camera_id", "living_room"))
+            confirmed_at = str(event_payload.get("confirmed_at", utc_now_iso()))
+            event_type = str(event_payload.get("type", "fall.confirmed"))
+            schema_ver = str(event_payload.get("schema_version", SCHEMA_VERSION))
+
+            title = "Thông báo thử FallGuard" if is_test else "Cảnh báo giám sát"
+            body = (
+                "Đây là thông báo thử từ máy chủ FallGuard."
+                if is_test
+                else "Có sự kiện cần kiểm tra. Mở ứng dụng để xem."
+            )
+            channel_id = "fall_alerts_v1" if sound_enabled else "fall_silent_v1"
+
+            message = messaging.Message(
+                token=endpoint.value,
+                notification=messaging.Notification(title=title, body=body),
+                data={
+                    "event_id": event_id,
+                    "installation_id": installation_id,
+                    "camera_id": camera_id,
+                    "schema_version": schema_ver,
+                    "type": event_type,
+                    "confirmed_at": confirmed_at,
+                    "is_test": str(is_test).lower(),
+                },
+                android=messaging.AndroidConfig(
+                    priority="high",
+                    ttl=timedelta(seconds=self.ttl_seconds),
+                    notification=messaging.AndroidNotification(
+                        channel_id=channel_id,
+                        tag=event_id,
+                    ),
+                ),
+            )
+            message_id = messaging.send(message, app=self._app)
+            return PushResult(outcome="accepted", message_id=str(message_id))
+        except Exception as exc:
+            return self._classify_exception(exc)
+
+    def send_test(
+        self,
+        endpoint: PushEndpoint,
+        installation_id: str,
+        camera_id: str = "living_room",
+        sound_enabled: bool = True,
+        event_id: str | None = None,
+    ) -> PushResult:
         payload = {
-            "schema_version": 1,
+            "schema_version": SCHEMA_VERSION,
             "type": "fall.confirmed",
-            "event_id": event_id,
+            "event_id": event_id or f"evt-test-{uuid.uuid4()}",
             "installation_id": installation_id,
             "camera_id": camera_id,
-            "confirmed_at": confirmed_at,
+            "confirmed_at": utc_now_iso(),
             "is_test": True,
         }
         return self.send_fall(push_token, sound_enabled, payload)

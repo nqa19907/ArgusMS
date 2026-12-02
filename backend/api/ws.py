@@ -1,62 +1,92 @@
+from __future__ import annotations
+
 import asyncio
-import threading
-from fastapi import APIRouter, WebSocket, WebSocketDisconnect
-from backend.auth import verify_ws_device
+from dataclasses import dataclass
+from fastapi import APIRouter, WebSocket, WebSocketDisconnect, status
+from backend.auth import extract_bearer_token, verify_device_secret
 
 ws_router = APIRouter()
 
 
+@dataclass
+class _ClientConn:
+    websocket: WebSocket
+    device_id: str
+    installation_id: str
+
+
 class ConnectionHub:
     def __init__(self) -> None:
-        self._lock = threading.Lock()
-        self._clients: set[WebSocket] = set()
+        self._clients: list[_ClientConn] = []
+        self._lock = asyncio.Lock()
         self._loop: asyncio.AbstractEventLoop | None = None
 
-    def set_event_loop(self, loop: asyncio.AbstractEventLoop) -> None:
+    def set_loop(self, loop: asyncio.AbstractEventLoop) -> None:
         self._loop = loop
 
-    async def connect(self, ws: WebSocket) -> None:
-        await ws.accept()
-        with self._lock:
-            self._clients.add(ws)
+    async def connect(self, websocket: WebSocket, device_id: str, installation_id: str) -> None:
+        await websocket.accept()
+        async with self._lock:
+            self._clients.append(_ClientConn(websocket, device_id, installation_id))
 
-    def disconnect(self, ws: WebSocket) -> None:
-        with self._lock:
-            self._clients.discard(ws)
+    async def disconnect(self, websocket: WebSocket) -> None:
+        async with self._lock:
+            self._clients = [c for c in self._clients if c.websocket is not websocket]
 
-    async def broadcast(self, message: dict) -> None:
-        with self._lock:
-            clients = list(self._clients)
-        stale: list[WebSocket] = []
-        for ws in clients:
+    async def disconnect_device(self, device_id: str) -> None:
+        async with self._lock:
+            targets = [c for c in self._clients if c.device_id == device_id]
+            self._clients = [c for c in self._clients if c.device_id != device_id]
+        for client in targets:
             try:
-                await ws.send_json(message)
+                await client.websocket.close(code=status.WS_1008_POLICY_VIOLATION)
             except Exception:
-                stale.append(ws)
-        for ws in stale:
-            self.disconnect(ws)
+                pass
 
-    def broadcast_from_thread(self, message: dict) -> None:
-        if self._loop is None or self._loop.is_closed():
+    async def broadcast(self, message: dict, target_device_id: str | None = None) -> None:
+        async with self._lock:
+            snapshot = list(self._clients)
+        stale: list[WebSocket] = []
+        for client in snapshot:
+            if target_device_id is not None and client.device_id != target_device_id:
+                continue
+            try:
+                await client.websocket.send_json(message)
+            except Exception:
+                stale.append(client.websocket)
+        for ws in stale:
+            await self.disconnect(ws)
+
+    def broadcast_from_thread(self, message: dict, target_device_id: str | None = None) -> None:
+        loop = self._loop
+        if loop is None or loop.is_closed():
             return
-        asyncio.run_coroutine_threadsafe(self.broadcast(message), self._loop)
+        try:
+            asyncio.run_coroutine_threadsafe(
+                self.broadcast(message, target_device_id=target_device_id), loop
+            )
+        except RuntimeError:
+            pass
 
 
 @ws_router.websocket("/api/v1/ws")
 async def websocket_endpoint(websocket: WebSocket) -> None:
-    ctx = verify_ws_device(websocket)
+    storage = websocket.app.state.storage
+    hub: ConnectionHub = websocket.app.state.ws_hub
+
+    token = extract_bearer_token(websocket.headers.get("authorization"))
+    ctx = verify_device_secret(storage, token)
     if ctx is None:
-        await websocket.close(code=1008)
+        await websocket.close(code=status.WS_1008_POLICY_VIOLATION)
         return
 
-    hub: ConnectionHub = websocket.app.state.ws_hub
-    await hub.connect(websocket)
+    await hub.connect(websocket, ctx.device_id, ctx.installation_id)
     try:
         while True:
-            msg = await websocket.receive_text()
-            if msg.strip().lower() == "ping":
+            text = await websocket.receive_text()
+            if text.strip().lower() == "ping":
                 await websocket.send_json({"type": "pong"})
     except WebSocketDisconnect:
-        hub.disconnect(websocket)
-    except Exception:
-        hub.disconnect(websocket)
+        pass
+    finally:
+        await hub.disconnect(websocket)
