@@ -66,7 +66,10 @@ class EventService:
 
         if created:
             if self._on_ws_event is not None:
-                self._on_ws_event(record["payload"], None)
+                try:
+                    self._on_ws_event(record["payload"], None)
+                except Exception:
+                    pass
             if self.outbox_worker is not None:
                 self.outbox_worker.wake()
 
@@ -110,7 +113,10 @@ class EventService:
         )
 
         if self._on_ws_event is not None:
-            self._on_ws_event(record["payload"], device_id)
+            try:
+                self._on_ws_event(record["payload"], device_id)
+            except Exception:
+                pass
         if self.outbox_worker is not None:
             self.outbox_worker.wake()
 
