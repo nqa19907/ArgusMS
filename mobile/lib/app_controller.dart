@@ -172,7 +172,7 @@ class AppController extends ChangeNotifier {
       'cursor': _eventCursor,
       'sound_enabled': soundEnabled,
       'entries': [
-        for (final entry in alerts.entries.reversed) entry.toStorage(),
+        for (final entry in alerts.storedEntries.reversed) entry.toStorage(),
       ],
     };
     _alertStateWrite = _alertStateWrite.then((_) async {
@@ -558,6 +558,16 @@ class AppController extends ChangeNotifier {
 
   void openAlert(String eventId) => alerts.open(eventId);
   void closeAlert() => alerts.closeDetail();
+
+  void deleteEvent(String eventId) {
+    alerts.deleteFromHistory(eventId);
+    _saveAlerts();
+  }
+
+  void clearEventHistory() {
+    alerts.clearHistory();
+    _saveAlerts();
+  }
 
   Future<void> previewUnauthorized() async {
     if (pairing != null) {

@@ -25,6 +25,63 @@ http.Response _history(int cursor, List<JsonMap> events) =>
 
 void main() {
   test(
+    'deleting history persists across restart without deleting backend events',
+    () async {
+      final store = MemoryStore();
+      final raw = {...eventFixture(), 'cursor': 1};
+      AppController makeApp(FakeWs ws) => AppController(
+        store: store,
+        ws: ws,
+        notifications: FakeNotifications(),
+        alerts: AlertCoordinator(),
+        api: ApiClient(
+          client: MockClient((request) async {
+            expect(request.method, isNot('DELETE'));
+            if (request.url.path == '/api/v1/events') {
+              final after = int.parse(request.url.queryParameters['after']!);
+              return _history(1, after == 0 ? [raw] : []);
+            }
+            return _json(statusFixture());
+          }),
+        ),
+      );
+      final first = makeApp(FakeWs());
+      await first.initialize();
+      await flush();
+      first.deleteEvent(raw['event_id'] as String);
+      await flush();
+      expect(first.alerts.entries, isEmpty);
+      expect((store.alertState!['entries'] as List).single['hidden'], true);
+      first.dispose();
+      await flush();
+
+      final ws = FakeWs();
+      final second = makeApp(ws);
+      await second.initialize();
+      await flush();
+      ws.input.add(raw);
+      await flush();
+      expect(second.alerts.entries, isEmpty);
+      expect(second.showAlert, false);
+      ws.input.add({...raw, 'event_id': 'evt-new'});
+      await flush();
+      expect(second.alerts.entries.single.event.eventId, 'evt-new');
+      second.closeAlert();
+      second.clearEventHistory();
+      await flush();
+      expect(second.alerts.entries, isEmpty);
+      expect(
+        (store.alertState!['entries'] as List).every(
+          (entry) => entry['hidden'] == true,
+        ),
+        true,
+      );
+      second.dispose();
+      await flush();
+    },
+  );
+
+  test(
     'notification tap looks up the named event with Bearer and stays quiet',
     () async {
       final alarm = FakeAlarm();

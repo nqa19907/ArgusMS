@@ -87,10 +87,6 @@ class _HomeScreenState extends State<HomeScreen> {
                     const Text(
                       'Dữ liệu bên dưới là lần nhận trước; chưa xác nhận trạng thái hiện tại.',
                     ),
-                  if (session != null)
-                    SelectableText('Device ID: ${session.deviceId}'),
-                  if (session != null)
-                    SelectableText('Installation: ${session.installationId}'),
                 ]),
                 if (status == null)
                   const Padding(
@@ -113,7 +109,6 @@ class _HomeScreenState extends State<HomeScreen> {
                   ]),
                   _card(context, 'AI', [
                     Text('${_aiLabels[status.aiState]} (${status.aiState})'),
-                    Text('Mode: ${status.aiMode} · Model: ${status.modelId}'),
                     if (status.aiMode == 'mock' ||
                         status.modelId.startsWith('mock'))
                       const Text(
@@ -229,10 +224,8 @@ class _HomeScreenState extends State<HomeScreen> {
                     event.isTest ? 'THÔNG BÁO THỬ' : 'Sự kiện nghi ngã',
                     [
                       Text(event.message),
-                      Text('Nguồn nhận: ${app.eventSource}'),
                       Text('Camera: ${event.cameraId}'),
                       Text('Thời gian: ${event.confirmedAt.toLocal()}'),
-                      SelectableText('Event ID: ${event.eventId}'),
                       TextButton(
                         onPressed: () => app.openAlert(event.eventId),
                         child: const Text('Xem chi tiết cảnh báo'),
@@ -241,6 +234,14 @@ class _HomeScreenState extends State<HomeScreen> {
                   ),
                 if (app.alerts.entries.isNotEmpty)
                   _card(context, 'Sự kiện gần đây', [
+                    Align(
+                      alignment: Alignment.centerRight,
+                      child: TextButton.icon(
+                        onPressed: app.clearEventHistory,
+                        icon: const Icon(Icons.delete_sweep_outlined),
+                        label: const Text('Xóa tất cả sự kiện'),
+                      ),
+                    ),
                     for (final entry in app.alerts.entries.take(10))
                       ListTile(
                         contentPadding: EdgeInsets.zero,
@@ -252,9 +253,22 @@ class _HomeScreenState extends State<HomeScreen> {
                         subtitle: Text(
                           '${entry.event.cameraId} · ${entry.event.confirmedAt.toLocal()}',
                         ),
-                        trailing: entry.acknowledged
-                            ? const Icon(Icons.done_all)
-                            : const Icon(Icons.chevron_right),
+                        trailing: Row(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            Icon(
+                              entry.acknowledged
+                                  ? Icons.done_all
+                                  : Icons.chevron_right,
+                            ),
+                            IconButton(
+                              tooltip: 'Xóa sự kiện',
+                              onPressed: () =>
+                                  app.deleteEvent(entry.event.eventId),
+                              icon: const Icon(Icons.delete_outline),
+                            ),
+                          ],
+                        ),
                         onTap: () => app.openAlert(entry.event.eventId),
                       ),
                   ]),
