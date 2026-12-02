@@ -1,14 +1,9 @@
 import os
 from pathlib import Path
-<<<<<<< HEAD
-from typing import Any, Literal
-from pydantic import BaseModel, ConfigDict, Field, field_validator
-=======
 from typing import Literal
 import yaml
 from pydantic import BaseModel, Field
 
->>>>>>> fa3b3adcb64496584f8dcbf608b792cb0d189d31
 
 def _load_dotenv_if_present(env_path: str | Path = ".env") -> None:
     path = Path(env_path)
@@ -45,14 +40,7 @@ class AppSettings(BaseModel):
 
 
 class AISettings(BaseModel):
-<<<<<<< HEAD
-    model_config = ConfigDict(extra="allow")
-
-    mode: Literal["mock", "pretrained"] = "pretrained"
-    model_id: str = "pose-rules-v1"
-=======
     mode: Literal["mock", "pretrained"] = "mock"
->>>>>>> fa3b3adcb64496584f8dcbf608b792cb0d189d31
     pose_weights: str = "models/yolo11n-pose.pt"
     pose_weights_sha256: str | None = None
     pose_schema: Literal["COCO17"] = "COCO17"
@@ -70,23 +58,6 @@ class AISettings(BaseModel):
     recovery_seconds: float = 3.0
     cooldown_seconds: float = 60.0
 
-    def get(self, key: str, default: Any = None) -> Any:
-        return self.model_dump().get(key, default)
-
-    def __getitem__(self, key: str) -> Any:
-        return self.model_dump()[key]
-
-    def __contains__(self, key: object) -> bool:
-        return isinstance(key, str) and key in self.model_dump()
-
-    def items(self):
-        return self.model_dump().items()
-
-    def keys(self):
-        return self.model_dump().keys()
-
-    def values(self):
-        return self.model_dump().values()
 
 def load_settings(
     app_yaml_path: str | None = None,

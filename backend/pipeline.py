@@ -102,25 +102,6 @@ class Pipeline:
         self.reader.latest_frame.clear()
         self._broadcast_ai_status()
 
-    @staticmethod
-    def _invoke_reset(target: object, arg: str | None) -> None:
-        fn = getattr(target, "reset", None)
-        if fn is None:
-            return
-        sig = inspect.signature(fn)
-        positional = [
-            p for p in sig.parameters.values()
-            if p.kind in (
-                inspect.Parameter.POSITIONAL_ONLY,
-                inspect.Parameter.POSITIONAL_OR_KEYWORD,
-                inspect.Parameter.VAR_POSITIONAL,
-            )
-        ]
-        if len(positional) == 0:
-            fn()
-        else:
-            fn(arg)
-
     def reset_session(self, stream_session_id: str = "") -> None:
         with self._lock:
             self._reset_session_locked(stream_session_id)

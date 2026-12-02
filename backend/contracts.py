@@ -202,30 +202,6 @@ class FallEventRecord:
         }
 
 
-class _StrEnum(str, Enum):
-    def __str__(self) -> str:
-        return str(self.value)
-
-
-class AIState(_StrEnum):
-    LOADING = "LOADING"
-    WARMUP = "WARMUP"
-    READY = "READY"
-    DEGRADED = "DEGRADED"
-    ERROR = "ERROR"
-
-
-class CameraState(_StrEnum):
-    STOPPED = "STOPPED"
-    CONNECTING = "CONNECTING"
-    CONNECTED = "CONNECTED"
-    RECONNECTING = "RECONNECTING"
-    ERROR = "ERROR"
-
-
-ScoreKind = Literal["rule_score", "uncalibrated_model_score"]
-
-
 def utc_now() -> datetime:
     return datetime.now(timezone.utc)
 

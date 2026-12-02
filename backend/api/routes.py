@@ -42,7 +42,7 @@ class ClaimRequest(BaseModel):
 
 class CameraConfigRequest(BaseModel):
     rtsp_url: str = Field(..., min_length=1, max_length=512)
-    label: str = Field(default="", max_length=128)
+    label: str = Field(default="", max_length=80)
     username: str | None = Field(default=None, max_length=128)
     password: str | None = Field(default=None, max_length=128)
 
@@ -164,7 +164,6 @@ def ack_event(
     return {
         "schema_version": SCHEMA_VERSION,
         "event_id": record["event_id"],
-        "acknowledged": True,
         "ack_at": record["ack_at"],
     }
 
@@ -193,7 +192,6 @@ def update_device_push(
     return {
         "schema_version": SCHEMA_VERSION,
         "device_id": device_id,
-        "updated": True,
         "push_registered": bool(payload.push_value and payload.push_value.strip()),
         "sound_enabled": payload.sound_enabled,
     }

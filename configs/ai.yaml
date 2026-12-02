@@ -55,3 +55,4 @@ state_machine:
   require_onset: true
   latch_until_recovery: true
   rearm_requires_recovery_and_cooldown: true
+
