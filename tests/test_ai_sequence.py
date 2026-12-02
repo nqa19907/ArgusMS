@@ -303,7 +303,7 @@ class BackendPipelineTests(unittest.TestCase):
         self.addCleanup(gc.collect)
         storage = Storage(str(Path(folder.name) / "events.db"))
         events = Mock()
-        real_service = EventService(storage, on_event_created=events)
+        real_service = EventService(storage, on_ws_event=events)
         service = Mock(wraps=real_service)
         with (
             patch("backend.ai.factory.artifact_hash", return_value=settings.pose_weights_sha256),
@@ -335,8 +335,8 @@ class BackendPipelineTests(unittest.TestCase):
             self.assertEqual(len(stored), 1)
             replayed, created = real_service.create_once(event)
             self.assertFalse(created)
-            self.assertEqual(replayed.event_id, stored[0]["event_id"])
-            real_service.acknowledge(replayed.event_id)
+            self.assertEqual(replayed["event_id"], stored[0]["event_id"])
+            real_service.acknowledge(replayed["event_id"])
             pipeline._process_packet(FramePacket("cam", "fixture", 70, 7.0, "", image))
             self.assertEqual(pipeline.get_ai_status()["fall_state"], "LATCHED")
             service.create_once.assert_called_once()

@@ -1,43 +1,77 @@
+from __future__ import annotations
+
 import argparse
-from urllib.parse import quote
+from urllib.parse import urlencode
 from backend.config import load_settings
 from backend.storage import Storage
 
 
-def build_pairing_uri(base_url: str, code: str, installation_id: str) -> str:
-    encoded_server = quote(base_url.rstrip("/"), safe="")
-    encoded_code = quote(code, safe="")
-    encoded_inst = quote(installation_id, safe="")
-    return f"fallguard://pair?server={encoded_server}&code={encoded_code}&installation={encoded_inst}"
+def create_pairing(storage: Storage, base_url: str, ttl_seconds: int = 120) -> dict:
+    clean_base = base_url.strip().rstrip("/")
+    code, expires_at, inst_id = storage.create_pairing_code(ttl_seconds=ttl_seconds)
+    query = urlencode({"server": clean_base, "code": code, "installation": inst_id})
+    link = f"fallguard://pair?{query}"
+    return {
+        "link": link,
+        "code": code,
+        "expires_at": expires_at,
+        "installation_id": inst_id,
+    }
+
+
+def claim_pairing(
+    storage: Storage,
+    pairing_code: str,
+    expected_installation_id: str,
+    client_label: str = "",
+) -> dict:
+    device_id, device_secret, inst_id = storage.claim_code(
+        pairing_code=pairing_code,
+        expected_installation_id=expected_installation_id,
+        client_label=client_label,
+    )
+    return {
+        "device_id": device_id,
+        "device_secret": device_secret,
+        "installation_id": inst_id,
+    }
+
+
+def revoke_device(storage: Storage, device_id: str) -> bool:
+    return storage.revoke_device(device_id)
 
 
 def main() -> None:
-    parser = argparse.ArgumentParser(description="Quản lý ghép thiết bị FallGuard (không tài khoản)")
+    parser = argparse.ArgumentParser(description="FallGuard local pairing CLI")
     sub = parser.add_subparsers(dest="cmd", required=True)
 
-    create_p = sub.add_parser("create", help="Sinh liên kết ghép thiết bị dùng 1 lần (120 giây)")
-    create_p.add_argument("--base-url", required=True, help="Ví dụ: http://192.168.1.20:8000")
-    create_p.add_argument("--ttl", type=int, default=120, help="Thời gian hiệu lực (giây)")
+    p_create = sub.add_parser("create", help="Create one-time pairing link")
+    p_create.add_argument("--base-url", required=True, help="LAN base URL, e.g. http://192.168.1.20:8000")
+    p_create.add_argument("--ttl", type=int, default=120, help="TTL in seconds (default: 120)")
 
-    revoke_p = sub.add_parser("revoke", help="Thu hồi quyền truy cập của một thiết bị")
-    revoke_p.add_argument("--device-id", required=True, help="Mã device_id cần thu hồi")
+    p_revoke = sub.add_parser("revoke", help="Revoke an existing paired device")
+    p_revoke.add_argument("--device-id", required=True)
+
+    sub.add_parser("list", help="List paired devices")
 
     args = parser.parse_args()
     app_settings, _ = load_settings()
     storage = Storage(app_settings.sqlite_path)
 
     if args.cmd == "create":
-        code, expires_at, inst_id = storage.create_pairing_code(ttl_seconds=args.ttl)
-        uri = build_pairing_uri(args.base_url, code, inst_id)
-        print(f"Installation ID : {inst_id}")
-        print(f"Expires At (UTC): {expires_at}")
-        print(f"Pairing Link    :\n{uri}")
+        info = create_pairing(storage, args.base_url, ttl_seconds=args.ttl)
+        print("Pairing link (valid until", info["expires_at"], "):")
+        print(info["link"])
     elif args.cmd == "revoke":
-        ok = storage.revoke_device(args.device_id)
-        if ok:
-            print(f"Đã thu hồi thiết bị: {args.device_id}")
-        else:
-            print(f"Không tìm thấy thiết bị: {args.device_id}")
+        ok = revoke_device(storage, args.device_id)
+        print("Revoked:" if ok else "Not found or already revoked:", args.device_id)
+    elif args.cmd == "list":
+        for d in storage.list_devices():
+            has_push = bool(d["push_value"])
+            print(
+                f"{d['device_id']} | label={d['client_label']!r} | active={d['active']} "
+                f"| push_registered={has_push} | sound={d['sound_enabled']}"
+            )
 
 
 if __name__ == "__main__":

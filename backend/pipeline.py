@@ -5,6 +5,7 @@ import time
 from typing import Callable
 import cv2
 from backend.ai.factory import ModelUnavailable, create_detector
+from backend.ai.interface import FallDetector
 from backend.ai.state_machine import FallStateMachine
 from backend.alerts.events import EventService
 from backend.camera.latest import LatestValue
@@ -24,6 +25,7 @@ class Pipeline:
         reader: CameraReader,
         event_service: EventService,
         on_status_broadcast: Callable[[dict], None] | None = None,
+        detector: FallDetector | None = None,
     ) -> None:
         self.app_settings = app_settings
         self.ai_settings = ai_settings
@@ -38,7 +40,7 @@ class Pipeline:
 
         settings = ai_settings.model_dump()
         try:
-            self._detector = create_detector(settings)
+            self._detector = detector if detector is not None else create_detector(settings)
         except ModelUnavailable as exc:
             logger.error("%s", exc)
             self._detector = None

@@ -7,6 +7,7 @@ Detector protocols belong in backend/ai/interface.py.
 
 from __future__ import annotations
 
+from datetime import datetime, timezone
 from dataclasses import dataclass, field
 from typing import Literal
 
@@ -199,3 +200,37 @@ class FallEventRecord:
             "reasons": list(self.reasons),
             "is_test": self.is_test,
         }
+
+
+def utc_now() -> datetime:
+    return datetime.now(timezone.utc)
+
+
+def utc_now_iso(dt: datetime | None = None) -> str:
+    target = dt or utc_now()
+    if target.tzinfo is None:
+        target = target.replace(tzinfo=timezone.utc)
+    return target.astimezone(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
+
+
+def parse_utc_iso(value: str) -> datetime:
+    cleaned = value.strip()
+    if cleaned.endswith("Z"):
+        cleaned = cleaned[:-1] + "+00:00"
+    dt = datetime.fromisoformat(cleaned)
+    if dt.tzinfo is None:
+        dt = dt.replace(tzinfo=timezone.utc)
+    return dt.astimezone(timezone.utc)
+
+
+@dataclass(frozen=True)
+class PushEndpoint:
+    kind: Literal["fcm_token", "fid"] = "fcm_token"
+    value: str = ""
+
+
+@dataclass(frozen=True)
+class PushResult:
+    outcome: Literal["accepted", "unregistered", "transient_error", "unavailable"]
+    message_id: str | None = None
+    error: str | None = None
