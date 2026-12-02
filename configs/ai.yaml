@@ -26,7 +26,7 @@ min_valid_window_fraction: 0.8
 # Gap > max_pose_gap_seconds hủy xác nhận đang dở và bắt đầu warmup.
 confirmation_seconds: 0.1
 recovery_seconds: 3.0
-cooldown_seconds: 60
+cooldown_seconds: 10
 
 # Ngưỡng thử theo mục 4.3; các phép so sánh góc, tỉ lệ, vận tốc dùng >.
 # Candidate cần onset và ít nhất hai bằng chứng hợp lệ, không chỉ bbox ngang.
