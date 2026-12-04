@@ -14,10 +14,12 @@ import uvicorn
 from fastapi import FastAPI, Request
 
 from backend.alerts.events import EventService
-from backend.api.routes import api_router
+from backend.alerts.outbox import OutboxWorker
+from backend.api.routes import _SimpleRateLimiter, api_router
 from backend.api.stream import stream_router
 from backend.api.ws import ConnectionHub, ws_router
-from backend.pairing import build_pairing_uri
+from backend.config import AppSettings
+from backend.pairing import create_pairing
 from backend.storage import Storage
 
 base = Path(__file__).resolve().parents[2]
@@ -26,12 +28,12 @@ storage = Storage(
     str(Path(runtime.name) / "contract.db"), str(base / "backend/schema.sql")
 )
 hub = ConnectionHub()
-events = EventService(storage, on_event_created=hub.broadcast_from_thread)
 frame = (base / "mobile/test/fixtures/camera.jpg").read_bytes()
 
 
 class FakePipeline:
     camera_id = "living_room"
+    app_settings = AppSettings()
 
     def __init__(self):
         self.reader = self
@@ -39,7 +41,7 @@ class FakePipeline:
         self.started_at = None
         self.stop_calls = 0
 
-    def get_status(self):
+    def get_camera_status(self):
         state = (
             "STOPPED"
             if self.started_at is None
@@ -75,20 +77,20 @@ class FakePipeline:
         self.started_at = None
 
     def get(self):
-        return (frame, 1) if self.get_status()["state"] == "CONNECTED" else (None, 0)
+        return (frame, 1) if self.get_camera_status()["state"] == "CONNECTED" else (None, 0)
 
 
 pipeline = FakePipeline()
 
 
 class FakeSender:
-    is_configured = False
-    last_send_state = "unavailable"
+    def is_configured(self):
+        return False
 
 
 @asynccontextmanager
 async def lifespan(app):
-    hub.set_event_loop(asyncio.get_running_loop())
+    hub.set_loop(asyncio.get_running_loop())
     yield
     runtime.cleanup()
 
@@ -96,9 +98,13 @@ async def lifespan(app):
 app = FastAPI(lifespan=lifespan)
 app.state.storage = storage
 app.state.pipeline = pipeline
-app.state.fcm_sender = FakeSender()
+app.state.outbox_worker = OutboxWorker(storage, FakeSender())
+app.state.claim_limiter = _SimpleRateLimiter()
 app.state.ws_hub = hub
-app.state.event_service = events
+app.state.event_service = EventService(
+    storage,
+    on_ws_event=lambda payload, target: hub.broadcast_from_thread(payload, target_device_id=target),
+)
 app.include_router(api_router)
 app.include_router(ws_router)
 app.include_router(stream_router)
@@ -106,13 +112,12 @@ app.include_router(stream_router)
 
 @app.get("/__test__/pair-link")
 def test_pair_link(request: Request):
-    code, _expiry, inst = storage.create_pairing_code()
-    return {"link": build_pairing_uri(str(request.base_url).rstrip("/"), code, inst)}
+    return {"link": create_pairing(storage, str(request.base_url))["link"]}
 
 
 @app.get("/__test__/state")
 def test_state():
-    return {"camera": pipeline.get_status(), "stop_calls": pipeline.stop_calls}
+    return {"camera": pipeline.get_camera_status(), "stop_calls": pipeline.stop_calls}
 
 
 if __name__ == "__main__":

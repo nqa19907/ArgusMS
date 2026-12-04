@@ -50,7 +50,7 @@ class _Player implements AudioPlayer {
 }
 
 void main() {
-  testWidgets('foreground alarm stops at ten seconds and disposes the player', (
+  testWidgets('foreground alarm stops at 100 seconds and disposes the player', (
     tester,
   ) async {
     final player = _Player();
@@ -61,7 +61,7 @@ void main() {
     expect(player.context?.android.usageType, AndroidUsageType.notification);
       expect(player.configuredReleaseMode, ReleaseMode.loop);
     expect(player.asset, 'audio/fall_alarm.wav');
-    await tester.pump(const Duration(seconds: 9));
+    await tester.pump(const Duration(seconds: 99));
     service.playForEvent('evt-1');
     expect(player.playing, true);
     await tester.pump(const Duration(seconds: 1));

@@ -48,7 +48,7 @@ class CameraConfigRequest(BaseModel):
 
 
 class PushUpdateRequest(BaseModel):
-    push_kind: Literal["fcm_token", "fid"] = "fcm_token"
+    push_kind: Literal["fcm", "fcm_token", "fid"] = "fcm_token"
     push_value: str | None = Field(default=None, max_length=512)
     sound_enabled: bool = True
 
@@ -93,7 +93,7 @@ def get_status(
     return {
         "schema_version": SCHEMA_VERSION,
         "installation_id": device.installation_id,
-        "camera": pipeline.reader.get_status(),
+        "camera": pipeline.get_camera_status(),
         "ai": pipeline.get_ai_status(),
         "notifications": outbox_worker.get_notification_status(),
     }
@@ -183,7 +183,7 @@ def update_device_push(
     storage = request.app.state.storage
     ok = storage.update_device_push(
         device_id=device_id,
-        push_kind=payload.push_kind,
+        push_kind="fcm_token" if payload.push_kind == "fcm" else payload.push_kind,
         push_value=payload.push_value,
         sound_enabled=payload.sound_enabled,
     )

@@ -54,8 +54,35 @@ class Storage:
         with self._write_lock:
             conn = self.open_db()
             try:
-                conn.executescript(ddl)
-                conn.execute("BEGIN IMMEDIATE")
+                # Preserve existing installations, devices and events from the models schema.
+                legacy = any(
+                    row["name"] == "singleton_id"
+                    for row in conn.execute("PRAGMA table_info(installation)")
+                )
+                upgrade = legacy and not any(
+                    row["name"] == "id"
+                    for row in conn.execute("PRAGMA table_info(outbox)")
+                )
+                changes = """
+                    ALTER TABLE devices ADD COLUMN created_at TEXT NOT NULL DEFAULT '';
+                    UPDATE devices SET created_at = updated_at;
+                    ALTER TABLE events ADD COLUMN camera_id TEXT NOT NULL DEFAULT 'living_room';
+                    UPDATE events SET camera_id = COALESCE(json_extract(payload_json, '$.camera_id'), 'living_room');
+                    ALTER TABLE outbox RENAME TO outbox_legacy;
+                """ if upgrade else ""
+                conn.executescript("BEGIN IMMEDIATE;\n" + changes + ddl)
+                if upgrade:
+                    conn.execute("""
+                        INSERT INTO outbox
+                            (event_id, device_id, state, attempts, next_attempt_at, expires_at,
+                             last_error, created_at, updated_at)
+                        SELECT o.event_id, o.device_id, o.state, o.attempts, o.next_attempt_at,
+                               o.expires_at, o.last_error, e.created_at, o.next_attempt_at
+                        FROM outbox_legacy o
+                        JOIN events e ON e.event_id = o.event_id
+                        JOIN devices d ON d.device_id = o.device_id
+                    """)
+                    conn.execute("DROP TABLE outbox_legacy")
                 row = conn.execute("SELECT id FROM installation LIMIT 1").fetchone()
                 if row is None:
                     inst_id = f"inst-{uuid.uuid4().hex[:10]}"

@@ -98,7 +98,7 @@ class OutboxWorker:
                 continue
 
             endpoint = PushEndpoint(
-                kind=str(row["push_kind"] or "fcm_token"),  # type: ignore[arg-type]
+                kind="fid" if row["push_kind"] == "fid" else "fcm_token",
                 value=str(row["push_value"]),
             )
             sound_enabled = bool(row["sound_enabled"])

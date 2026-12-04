@@ -1,22 +1,54 @@
-# Môi trường ảo Python & Cache
+
 .venv/
 venv/
-ENV/
 __pycache__/
 *.py[cod]
-*$py.class
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+.coverage
+.coverage.*
+htmlcov/
+coverage.xml
+.tox/
 *.egg-info/
-.Installed
 build/
 dist/
-.pytest_cache/
-.ruff_cache/
-.mypy_cache/
 
-# Bí mật, cấu hình cục bộ & Khóa Firebase Admin (TUYỆT ĐỐI KHÔNG COMMIT)
+
 .env
 .env.*
 !.env.example
+!.env.*.example
+
+
+/runtime/
+/runs/
+*.log
+/data/raw/*
+!/data/raw/.gitkeep
+/data/features/*
+!/data/features/.gitkeep
+
+
+/models/*.pt
+/models/*.pth
+/models/*.onnx
+/models/*_openvino_model/
+
+# Local editor and operating-system files
+.idea/
+.vscode/
+.DS_Store
+Thumbs.db
+Desktop.ini
+
+# Môi trường ảo Python & Cache
+ENV/
+*$py.class
+.Installed
+
+# Bí mật, cấu hình cục bộ & Khóa Firebase Admin (TUYỆT ĐỐI KHÔNG COMMIT)
 *firebase-adminsdk*.json
 *service-account*.json
 secrets/
@@ -26,14 +58,6 @@ runtime/*.db
 runtime/*.db-shm
 runtime/*.db-wal
 runtime/*.sqlite*
-
-# Dữ liệu lớn, Video Raw, Cache Pose & Trọng số nặng
-data/raw/*
-!data/raw/.gitkeep
-data/features/*.npz
-!data/features/.gitkeep
-models/*.pt
-models/*.onnx
 
 # Công cụ thực thi ngoài (MediaMTX / FFmpeg binary trên Windows)
 mediamtx.exe
@@ -57,8 +81,7 @@ mobile/android/app/release/
 *.aab
 
 # IDE & Hệ điều hành
-.vscode/
-.idea/
 *.swp
-.DS_Store
-Thumbs.db
+
+# Local TLS private key
+/auto.key

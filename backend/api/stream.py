@@ -9,7 +9,7 @@ stream_router = APIRouter()
 
 
 def _is_stream_fresh(pipeline) -> bool:
-    cam_status = pipeline.reader.get_status()
+    cam_status = pipeline.get_camera_status()
     age_ms = cam_status.get("last_frame_age_ms")
     max_age_ms = int(pipeline.app_settings.stale_frame_seconds * 1000)
     return (

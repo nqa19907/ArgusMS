@@ -22,7 +22,7 @@ class AlarmService implements AlarmControl {
   AlarmService({AudioPlayer Function()? createPlayer})
     : _createPlayer = createPlayer ?? AudioPlayer.new;
 
-  static const maxDuration = Duration(seconds: 10);
+  static const maxDuration = Duration(seconds: 100);
   static const _asset = 'audio/fall_alarm.wav';
   final AudioPlayer Function() _createPlayer;
   AudioPlayer? _player;
