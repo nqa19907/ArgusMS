@@ -209,7 +209,7 @@ void main() {
       final accepted = {
         'schema_version': 1,
         'device_id': savedSession.deviceId,
-        'updated': true,
+        'push_registered': true,
       };
       final app = AppController(
         store: store,
@@ -221,7 +221,10 @@ void main() {
             if (request.method != 'PUT') return _json(statusFixture());
             updates.add(jsonObject(jsonDecode(request.body)));
             if (updates.length == 2) return offlineUpdate.future;
-            return _json(accepted);
+            return _json({
+              ...accepted,
+              'sound_enabled': updates.last['sound_enabled'],
+            });
           }),
         ),
       );

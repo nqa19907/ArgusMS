@@ -83,7 +83,7 @@ void main() {
       client: MockClient((request) async {
         expect(request.url.path, '/api/v1/devices/dev-fixture/push');
         expect(jsonDecode(request.body), {
-          'push_kind': 'fcm',
+          'push_kind': 'fcm_token',
           'push_value': 'fake-token',
           'sound_enabled': true,
         });
@@ -91,7 +91,8 @@ void main() {
           jsonEncode({
             'schema_version': 1,
             'device_id': 'dev-fixture',
-            'updated': true,
+            'push_registered': true,
+            'sound_enabled': true,
           }),
           200,
         );
@@ -100,6 +101,29 @@ void main() {
     await api.registerPush(session, 'fake-token');
     api.close();
   });
+  test(
+    'push rejects a notification preference the server did not apply',
+    () async {
+      final api = ApiClient(
+        client: MockClient(
+          (_) async => http.Response(
+            jsonEncode({
+              'schema_version': 1,
+              'device_id': session.deviceId,
+              'push_registered': true,
+              'sound_enabled': true,
+            }),
+            200,
+          ),
+        ),
+      );
+      addTearDown(api.close);
+      await expectLater(
+        api.registerPush(session, 'fake-token', soundEnabled: false),
+        throwsFormatException,
+      );
+    },
+  );
   for (final code in [401, 409, 410, 422]) {
     test('HTTP $code gives a typed safe error', () async {
       final api = ApiClient(

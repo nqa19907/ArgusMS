@@ -142,13 +142,15 @@ class ApiClient {
       '/api/v1/devices/${Uri.encodeComponent(session.deviceId)}/push',
       secret: session.deviceSecret,
       body: {
-        'push_kind': 'fcm',
+        'push_kind': 'fcm_token',
         'push_value': token,
         'sound_enabled': soundEnabled,
       },
     );
     checkSchema(json);
-    if (json['updated'] != true || json['device_id'] != session.deviceId) {
+    if (json['device_id'] != session.deviceId ||
+        json['push_registered'] != true ||
+        json['sound_enabled'] != soundEnabled) {
       throw const FormatException(
         'Backend chưa xác nhận đăng ký push đúng thiết bị.',
       );
@@ -251,7 +253,9 @@ class ApiClient {
       secret: session.deviceSecret,
     );
     checkSchema(json);
-    if (json['event_id'] != eventId || json['acknowledged'] != true) {
+    final rawAckAt = json['ack_at'];
+    final ackAt = rawAckAt is String ? DateTime.tryParse(rawAckAt) : null;
+    if (json['event_id'] != eventId || ackAt == null || !ackAt.isUtc) {
       throw const FormatException('Backend chưa xác nhận đã xem đúng event.');
     }
   }

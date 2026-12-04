@@ -82,7 +82,7 @@ void main() {
           jsonEncode({
             'schema_version': 1,
             'event_id': event['event_id'],
-            'acknowledged': true,
+            'ack_at': '2026-12-03T00:00:01Z',
           }),
           200,
           headers: {'content-type': 'application/json; charset=utf-8'},
@@ -93,6 +93,22 @@ void main() {
     expect(page.nextCursor, 13);
     await api.acknowledge(session, page.events.single.eventId);
     api.close();
+  });
+  test('ack rejects an invalid acknowledgment timestamp', () async {
+    final api = ApiClient(
+      client: MockClient(
+        (_) async => http.Response(
+          jsonEncode({
+            'schema_version': 1,
+            'event_id': 'evt-1',
+            'ack_at': 'not-a-timestamp',
+          }),
+          200,
+        ),
+      ),
+    );
+    addTearDown(api.close);
+    await expectLater(api.acknowledge(session, 'evt-1'), throwsFormatException);
   });
   test('optional event fields may be absent/null; wrong types/timezone/schema rejected', () {
     final raw = eventFixture();

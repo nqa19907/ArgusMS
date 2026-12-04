@@ -24,11 +24,12 @@ class _NotificationsWithSettings extends FakeNotifications {
   }
 }
 
-http.Response _accepted() => http.Response(
+http.Response _accepted({bool soundEnabled = true}) => http.Response(
   jsonEncode({
     'schema_version': 1,
     'device_id': savedSession.deviceId,
-    'updated': true,
+    'push_registered': true,
+    'sound_enabled': soundEnabled,
   }),
   200,
   headers: {'content-type': 'application/json'},
@@ -108,7 +109,9 @@ void main() {
                   return switch (updates.length) {
                     1 => http.Response('{}', 503),
                     2 => await pendingRetry.future,
-                    _ => _accepted(),
+                    _ => _accepted(
+                      soundEnabled: updates.last['sound_enabled'] as bool,
+                    ),
                   };
                 }),
               ),
