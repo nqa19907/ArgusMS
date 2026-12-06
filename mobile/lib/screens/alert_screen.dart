@@ -20,7 +20,7 @@ class AlertScreen extends StatelessWidget {
           title: Text(event.isTest ? 'THÔNG BÁO THỬ' : 'Sự kiện nghi ngã'),
           leading: IconButton(
             onPressed: controller.closeAlert,
-            tooltip: 'Về trang theo dõi',
+            tooltip: 'Quay lại',
             icon: const Icon(Icons.arrow_back),
           ),
         ),
@@ -55,11 +55,6 @@ class AlertScreen extends StatelessWidget {
                   Text('Thời điểm xác nhận: ${event.confirmedAt.toLocal()}'),
                   if (event.occurredAt != null)
                     Text('Thời điểm bắt đầu: ${event.occurredAt!.toLocal()}'),
-                  Text('Nguồn nhận: ${entry.source}'),
-                  SelectableText('Event ID: ${event.eventId}'),
-                  if (event.modelId != null) Text('Model: ${event.modelId}'),
-                  if (event.reasons.isNotEmpty)
-                    Text('Bằng chứng: ${event.reasons.join(', ')}'),
                   const SizedBox(height: 24),
                   OutlinedButton.icon(
                     onPressed: entry.silenced ? null : controller.silenceAlert,
@@ -97,7 +92,7 @@ class AlertScreen extends StatelessWidget {
                   const SizedBox(height: 16),
                   TextButton(
                     onPressed: controller.closeAlert,
-                    child: const Text('Về trang theo dõi'),
+                    child: const Text('Quay lại'),
                   ),
                 ],
               ),

@@ -59,10 +59,24 @@ class _ArgusAppState extends State<ArgusApp> with WidgetsBindingObserver {
             body: Center(child: CircularProgressIndicator()),
           );
         }
-        if (controller.showAlert) return AlertScreen(controller: controller);
-        return controller.hasSession
-            ? HomeScreen(controller: controller)
-            : PairScreen(controller: controller);
+        if (!controller.hasSession) return PairScreen(controller: controller);
+        final alertOpen = controller.showAlert;
+        return Stack(
+          fit: StackFit.expand,
+          children: [
+            Offstage(
+              offstage: alertOpen,
+              child: TickerMode(
+                enabled: !alertOpen,
+                child: ExcludeFocus(
+                  excluding: alertOpen,
+                  child: HomeScreen(controller: controller),
+                ),
+              ),
+            ),
+            if (alertOpen) AlertScreen(controller: controller),
+          ],
+        );
       },
     ),
   );

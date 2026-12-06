@@ -15,6 +15,7 @@ class AlertEntry {
   String source;
   bool seen = false;
   bool silenced = false;
+  bool hidden = false;
   bool acknowledged;
   AckState ackState;
   bool _replayedInForeground = false;
@@ -26,6 +27,7 @@ class AlertEntry {
     );
     entry.seen = entry.acknowledged || json['seen'] == true;
     entry.silenced = json['silenced'] == true;
+    entry.hidden = json['hidden'] == true;
     if (entry.acknowledged || json['ack'] == AckState.confirmed.name) {
       entry.acknowledged = true;
       entry.ackState = AckState.confirmed;
@@ -40,6 +42,7 @@ class AlertEntry {
     'source': source,
     'seen': seen,
     'silenced': silenced,
+    'hidden': hidden,
     'ack': ackState.name,
   };
 }
@@ -59,6 +62,9 @@ class AlertCoordinator extends ChangeNotifier {
   DateTime _foregroundSince = DateTime.now();
 
   List<AlertEntry> get entries =>
+      List.unmodifiable(storedEntries.where((entry) => !entry.hidden));
+  // Keep hidden entries for deduplication and pending acknowledgements.
+  List<AlertEntry> get storedEntries =>
       List.unmodifiable(_entries.values.toList().reversed);
   AlertEntry? get selected => entryFor(_selected);
   AlertEntry? entryFor(String? eventId) => _entries[eventId];
@@ -111,6 +117,7 @@ class AlertCoordinator extends ChangeNotifier {
       }
       final promote =
           live &&
+          !existing.hidden &&
           existing._replayedInForeground &&
           !existing.event.confirmedAt.isBefore(_foregroundSince) &&
           !existing.seen &&
@@ -171,6 +178,30 @@ class AlertCoordinator extends ChangeNotifier {
 
   void closeDetail() {
     stopAlarm();
+    detailOpen = false;
+    _notify();
+  }
+
+  void deleteFromHistory(String eventId) {
+    final entry = _entries[eventId];
+    if (entry == null || entry.hidden) return;
+    entry.hidden = true;
+    entry._replayedInForeground = false;
+    if (_selected == eventId) {
+      stopAlarm();
+      _selected = null;
+      detailOpen = false;
+    }
+    _notify();
+  }
+
+  void clearHistory() {
+    for (final entry in _entries.values) {
+      entry.hidden = true;
+      entry._replayedInForeground = false;
+    }
+    stopAlarm();
+    _selected = null;
     detailOpen = false;
     _notify();
   }
