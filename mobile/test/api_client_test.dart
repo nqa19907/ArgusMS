@@ -91,7 +91,7 @@ void main() {
           jsonEncode({
             'schema_version': 1,
             'device_id': 'dev-fixture',
-            'updated': true,
+            'push_registered': true,
           }),
           200,
         );

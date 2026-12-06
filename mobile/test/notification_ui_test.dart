@@ -28,7 +28,7 @@ http.Response _accepted({bool soundEnabled = true}) => http.Response(
   jsonEncode({
     'schema_version': 1,
     'device_id': savedSession.deviceId,
-    'updated': true,
+    'push_registered': true,
     'sound_enabled': soundEnabled,
   }),
   200,

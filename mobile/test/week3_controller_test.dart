@@ -209,7 +209,7 @@ void main() {
       final accepted = {
         'schema_version': 1,
         'device_id': savedSession.deviceId,
-        'updated': true,
+        'push_registered': true,
       };
       final app = AppController(
         store: store,
