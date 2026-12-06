@@ -21,6 +21,7 @@ class CameraScreen extends StatefulWidget {
 
 class _CameraScreenState extends State<CameraScreen> {
   bool _showPreview = true;
+  Orientation _previewOrientation = Orientation.landscape;
 
   @override
   Widget build(BuildContext context) {
@@ -53,27 +54,41 @@ class _CameraScreenState extends State<CameraScreen> {
                 value: _showPreview,
                 onChanged: (value) => setState(() => _showPreview = value),
               ),
-              CameraView(
-                key: ValueKey(
-                  'camera-${app.cameraRevision}-${session.deviceId}',
-                ),
-                session: session,
-                active:
-                    widget.visible &&
-                    _showPreview &&
-                    app.foreground &&
-                    app.backendOnline &&
-                    !app.cameraBusy &&
-                    !app.cameraPending &&
-                    (cameraState == 'CONNECTED' ||
-                        cameraState == 'RECONNECTING'),
-                backendFrameAgeMs: status?.lastFrameAgeMs,
-                statusReceivedAt: app.statusReceivedAt,
-                onUnauthorized: app.previewUnauthorized,
+              SegmentedButton<Orientation>(
+                segments: const [
+                  ButtonSegment(
+                    value: Orientation.landscape,
+                    label: Text('Ngang'),
+                  ),
+                  ButtonSegment(
+                    value: Orientation.portrait,
+                    label: Text('Dọc'),
+                  ),
+                ],
+                selected: {_previewOrientation},
+                onSelectionChanged: (selection) =>
+                    setState(() => _previewOrientation = selection.single),
               ),
             ],
           ],
         ),
+        if (!app.isDemo && session != null)
+          CameraView(
+            key: ValueKey('camera-${app.cameraRevision}-${session.deviceId}'),
+            session: session,
+            orientation: _previewOrientation,
+            active:
+                widget.visible &&
+                _showPreview &&
+                app.foreground &&
+                app.backendOnline &&
+                !app.cameraBusy &&
+                !app.cameraPending &&
+                (cameraState == 'CONNECTED' || cameraState == 'RECONNECTING'),
+            backendFrameAgeMs: status?.lastFrameAgeMs,
+            statusReceivedAt: app.statusReceivedAt,
+            onUnauthorized: app.previewUnauthorized,
+          ),
         MonitorSection(
           icon: Icons.tune,
           title: 'Cấu hình camera',

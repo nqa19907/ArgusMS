@@ -11,12 +11,14 @@ class CameraView extends StatefulWidget {
     required this.session,
     required this.active,
     required this.onUnauthorized,
+    this.orientation = Orientation.landscape,
     this.backendFrameAgeMs,
     this.statusReceivedAt,
     this.previewFactory,
   });
   final PairingSession session;
   final bool active;
+  final Orientation orientation;
   final VoidCallback onUnauthorized;
   final int? backendFrameAgeMs;
   final DateTime? statusReceivedAt;
@@ -85,7 +87,9 @@ class _CameraViewState extends State<CameraView> {
         ClipRRect(
           borderRadius: BorderRadius.circular(12),
           child: AspectRatio(
-            aspectRatio: 16 / 9,
+            aspectRatio: widget.orientation == Orientation.portrait
+                ? 9 / 16
+                : 16 / 9,
             child: ColoredBox(
               color: Colors.black87,
               child: frame == null
