@@ -345,6 +345,8 @@ class BackendPipelineTests(unittest.TestCase):
             pipeline.stop()
 
     def test_missing_model_keeps_preview_and_reports_error(self):
+        import time
+
         service = Mock()
         pipeline = Pipeline(
             AppSettings(), AISettings(mode="pretrained", pose_weights="models/missing-test.pt"),
@@ -353,7 +355,11 @@ class BackendPipelineTests(unittest.TestCase):
         try:
             packet = FramePacket("cam", "fixture", 0, 0, "", np.zeros((100, 100, 3), np.uint8))
             pipeline.reset_session("fixture")
-            pipeline._process_packet(packet)
+            pipeline.start()
+            pipeline.reader.latest_frame.replace(packet)
+            deadline = time.monotonic() + 1.0
+            while pipeline.latest_jpeg.get()[0] is None and time.monotonic() < deadline:
+                time.sleep(0.01)
             self.assertEqual(pipeline.get_ai_status()["state"], "ERROR")
             self.assertTrue(pipeline.latest_jpeg.get()[0])
             service.create_once.assert_not_called()

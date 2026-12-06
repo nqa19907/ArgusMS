@@ -22,7 +22,9 @@ def _is_stream_fresh(pipeline) -> bool:
 async def mjpeg_generator(request: Request):
     pipeline = request.app.state.pipeline
     last_seq = 0
-    interval = 1.0 / max(pipeline.app_settings.preview_fps, 1.0)
+    # The encoder sets the rate. Check more often to avoid skipping frames
+    # when the encoder and HTTP stream wake up at slightly different times.
+    interval = min(0.05, 0.25 / pipeline.app_settings.preview_fps)
     while not await request.is_disconnected():
         if _is_stream_fresh(pipeline):
             jpeg_bytes, seq = pipeline.latest_jpeg.get()
@@ -30,7 +32,10 @@ async def mjpeg_generator(request: Request):
                 last_seq = seq
                 yield (
                     b"--frame\r\n"
-                    b"Content-Type: image/jpeg\r\n\r\n" + jpeg_bytes + b"\r\n"
+                    b"Content-Type: image/jpeg\r\n"
+                    + f"Content-Length: {len(jpeg_bytes)}\r\n\r\n".encode("ascii")
+                    + jpeg_bytes
+                    + b"\r\n"
                 )
         await asyncio.sleep(interval)
 
@@ -43,6 +48,7 @@ async def stream_mjpeg(
     return StreamingResponse(
         mjpeg_generator(request),
         media_type="multipart/x-mixed-replace; boundary=frame",
+        headers={"Cache-Control": "no-store"},
     )
 
 

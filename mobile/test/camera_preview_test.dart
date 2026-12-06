@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:convert';
 import 'dart:typed_data';
 
 import 'package:flutter_test/flutter_test.dart';
@@ -51,28 +52,42 @@ void main() {
   });
 
   test(
-    'snapshot uses Bearer; identical start does not open duplicate requests',
+    'MJPEG uses Bearer and publishes split frames on one connection',
     () async {
       var calls = 0;
+      final frames = StreamController<List<int>>();
       final preview = CameraPreview(
         interval: const Duration(milliseconds: 20),
-        clientFactory: () => MockClient((request) async {
+        clientFactory: () => MockClient.streaming((request, _) async {
           calls++;
-          expect(request.url.path, '/api/v1/preview.jpg');
+          expect(request.url.path, '/api/v1/stream.mjpeg');
           expect(request.headers['Authorization'], 'Bearer fixture-secret');
-          return http.Response.bytes(
-            jpeg,
+          return http.StreamedResponse(
+            frames.stream,
             200,
-            headers: {'content-type': 'image/jpeg'},
+            headers: {
+              'content-type': 'multipart/x-mixed-replace; boundary="frame"',
+            },
           );
         }),
       );
       preview.start(session);
       preview.start(session);
+      final header = ascii.encode(
+        '--frame\r\nContent-Length: ${jpeg.length}\r\n\r\n',
+      );
+      frames.add(header.sublist(0, 8));
+      frames.add([...header.sublist(8), ...jpeg.sublist(0, 3)]);
+      frames.add(jpeg.sublist(3));
       await flush();
       expect(calls, 1);
       expect(preview.frame, jpeg);
+      final second = [0xff, 0xd8, 3, 4, 0xff, 0xd9];
+      frames.add([...ascii.encode('\r\n'), ...header, ...second]);
+      await flush();
+      expect(preview.frame, second);
       preview.stop();
+      unawaited(frames.close());
       await Future<void>.delayed(const Duration(milliseconds: 60));
       expect(calls, 1);
       expect(preview.active, false);
@@ -88,7 +103,7 @@ void main() {
         clientFactory: () => MockClient((request) {
           calls++;
           expect(request.method, 'GET');
-          expect(request.url.path, '/api/v1/preview.jpg');
+          expect(request.url.path, '/api/v1/stream.mjpeg');
           return response.future;
         }),
       );

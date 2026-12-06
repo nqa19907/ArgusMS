@@ -30,7 +30,7 @@ class AppSettings(BaseModel):
     reconnect_seconds: list[float] = Field(default_factory=lambda: [1.0, 2.0, 4.0, 8.0, 15.0])
     stale_frame_seconds: float = Field(default=3.0, gt=0.5)
     capture_queue_size: int = Field(default=1, ge=1, le=2)
-    preview_fps: float = Field(default=3.0, ge=0.5, le=15.0)
+    preview_fps: float = Field(default=24.0, ge=0.5, le=30.0)
     sqlite_path: str = "runtime/fallguard.db"
     app_env: Literal["development", "demo", "production", "test"] = "development"
     google_application_credentials: str = ""
