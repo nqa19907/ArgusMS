@@ -6,7 +6,7 @@ ArgusMS hướng tới hệ thống giám sát và phát hiện ngã qua camera 
 
 ## Trạng thái hiện tại
 
-- **SV1 · AI** — Có YOLO pose, trích đặc trưng theo thời gian, bộ chấm điểm theo luật và máy trạng thái xác nhận ngã. Repo có manifest, nhãn và split. [Kết quả validation offline](evaluation/validation.json)
+- **SV1 · AI** — Có YOLO pose, trích đặc trưng theo thời gian, bộ chấm điểm theo luật và máy trạng thái xác nhận ngã. Repo có manifest, nhãn và split. Lần đánh giá offline trên 16 clip thuộc tập test phát hiện 3/9 sự kiện ngã, bỏ sót 6 và ghi nhận 0 cảnh báo sai. Lần đo dùng `cooldown_seconds: 60`, còn cấu hình hiện tại đặt `10`. [Kết quả validation](evaluation/validation.json) · [Kết quả test](evaluation/final.json)
 - **SV2 · Backend** — Có FastAPI, đọc RTSP, ghép thiết bị, status, WebSocket, preview camera và lưu sự kiện vào SQLite. Backend đã đọc được webcam laptop Windows và trả ảnh xem trước qua API. Sự kiện được chuyển sang Firebase Cloud Messaging (FCM) qua outbox.
 - **SV3 · Android** — APK debug `1.3.0+4` đã được cài và mở trên máy ảo Android. App có chế độ demo dữ liệu mẫu, ghép thiết bị, xem camera và trạng thái, nhận cảnh báo, tắt âm và xác nhận đã xem. Luồng ghép và WebSocket đã được thử với backend kiểm thử. Push FCM thật và luồng RTSP → AI → Android còn cần nghiệm thu. [Bàn giao SV3 tuần 4](mobile/WEEK4.md)
 
@@ -57,7 +57,7 @@ py -3.11 -m venv .venv
 Dùng lệnh dưới đây để thử ghép, status, WebSocket và cảnh báo mẫu với AI mock. Chế độ này chạy được khi chưa có camera và weights. Nếu đã có môi trường backend ở đường dẫn khác, dùng Python của môi trường đó cho các lệnh bên dưới.
 
 ```powershell
-$env:AI_CONFIG_PATH = "configs/ai.yaml"
+$env:AI_CONFIG_PATH = "mobile/tool/ai_week1.yaml"
 .\.venv\Scripts\python.exe -B -X utf8 -m uvicorn backend.main:app --host 127.0.0.1 --port 8000 --workers 1
 ```
 
@@ -253,8 +253,6 @@ ArgusMS/
 - `mobile/` phụ trách giao diện, kết nối và thông báo; AI chạy tại backend.
 
 File `.pt` là model PyTorch, đồng thời là nguồn để export. Mỗi thư mục OpenVINO chứa `.xml`, `.bin` và `metadata.yaml`; giữ nguyên bộ file khi di chuyển. Khi triển khai, chọn artifact tương ứng với runtime sử dụng.
-
-`test.py` ở thư mục gốc là script thử export YOLO pose sang OpenVINO. Nó truyền tên `yolo11n-pose.pt` cho Ultralytics.
 
 ## Quy ước dữ liệu và kiểm chứng
 

@@ -148,7 +148,8 @@ class ApiClient {
       },
     );
     checkSchema(json);
-    if (json['updated'] != true || json['device_id'] != session.deviceId) {
+    if (json['push_registered'] != true ||
+        json['device_id'] != session.deviceId) {
       throw const FormatException(
         'Backend chưa xác nhận đăng ký push đúng thiết bị.',
       );

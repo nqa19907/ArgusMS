@@ -37,6 +37,7 @@ class Pipeline:
         self._lock = threading.Lock()
         self._stop_event = threading.Event()
         self._thread: threading.Thread | None = None
+        self._preview_thread: threading.Thread | None = None
 
         settings = ai_settings.model_dump()
         try:
@@ -59,7 +60,6 @@ class Pipeline:
         self._last_inference_ms = 0.0
         self._warmup_remaining = ai_settings.window_samples if self._ai_state == "WARMUP" else 0
         self._fps_timestamps: deque[float] = deque(maxlen=30)
-        self._last_jpeg_mono: float = 0.0
 
     def _initial_ai_state(self) -> str:
         if self._detector is None:
@@ -71,6 +71,9 @@ class Pipeline:
         if self._thread is None or not self._thread.is_alive():
             self._thread = threading.Thread(target=self._infer_loop, name="InferenceThread", daemon=True)
             self._thread.start()
+        if self._preview_thread is None or not self._preview_thread.is_alive():
+            self._preview_thread = threading.Thread(target=self._preview_loop, name="PreviewThread", daemon=True)
+            self._preview_thread.start()
         source = initial_source or self.app_settings.rtsp_url
         if source:
             self.switch_camera(source)
@@ -78,6 +81,9 @@ class Pipeline:
     def stop(self) -> None:
         self._stop_event.set()
         self.reader.latest_frame.clear()
+        if self._preview_thread is not None:
+            self._preview_thread.join()
+            self._preview_thread = None
         if self._thread is not None:
             timeout = max(self.reader.open_timeout_ms, self.reader.read_timeout_ms) / 1000 + 3
             self._thread.join(timeout=timeout)
@@ -115,7 +121,6 @@ class Pipeline:
         self._fall_state = "WARMUP" if self._ai_state == "WARMUP" else "UNKNOWN"
         self._last_inference_ms = 0.0
         self._warmup_remaining = self.ai_settings.window_samples if self._ai_state == "WARMUP" else 0
-        self._last_jpeg_mono = 0.0
         self.latest_jpeg.clear()
 
     def get_camera_status(self) -> dict:
@@ -155,13 +160,6 @@ class Pipeline:
                 return
             generation = self._source_generation
 
-        now_mono = time.monotonic()
-        if now_mono - self._last_jpeg_mono >= 1.0 / max(self.app_settings.preview_fps, 0.5):
-            ok, buf = cv2.imencode(".jpg", packet.image_bgr, [int(cv2.IMWRITE_JPEG_QUALITY), 75])
-            with self._lock:
-                if ok and generation == self._source_generation:
-                    self.latest_jpeg.replace(buf.tobytes())
-                    self._last_jpeg_mono = now_mono
         if self._detector is None:
             return
 
@@ -241,6 +239,36 @@ class Pipeline:
         finally:
             with self._lock:
                 self._camera_in_progress = None
+
+    def _preview_loop(self) -> None:
+        interval = 1.0 / self.app_settings.preview_fps
+        deadline = time.monotonic()
+        last_seq = 0
+        while not self._stop_event.is_set():
+            with self._lock:
+                generation = self._source_generation
+                packet, seq = self.reader.latest_frame.get()
+                if self._camera_command is not None or (
+                    packet is not None and self._source_session is not None
+                    and packet.stream_session_id != self._source_session
+                ):
+                    packet = None
+            if packet is not None and seq != last_seq:
+                last_seq = seq
+                try:
+                    ok, buf = cv2.imencode(".jpg", packet.image_bgr, [cv2.IMWRITE_JPEG_QUALITY, 75])
+                    if ok:
+                        jpeg = buf.tobytes()
+                        with self._lock:
+                            if generation == self._source_generation and not self._stop_event.is_set():
+                                self.latest_jpeg.replace(jpeg)
+                except cv2.error:
+                    logger.exception("Could not encode camera preview")
+            deadline += interval
+            now = time.monotonic()
+            if deadline <= now:
+                deadline = now + interval
+            self._stop_event.wait(deadline - now)
 
     def _infer_loop(self) -> None:
         last_seq = 0

@@ -1,4 +1,6 @@
 import 'dart:async';
+import 'dart:convert';
+import 'dart:math' as math;
 import 'dart:typed_data';
 
 import 'package:flutter/foundation.dart';
@@ -6,8 +8,7 @@ import 'package:http/http.dart' as http;
 
 import '../models.dart';
 
-/// Authorized JPEG fallback (about 1 FPS). Owns a separate cancellable HTTP
-/// client, never affects the backend reader/AI or the API client's requests.
+/// Receives camera frames over a dedicated, cancellable MJPEG connection.
 class CameraPreview extends ChangeNotifier {
   CameraPreview({
     http.Client Function()? clientFactory,
@@ -20,6 +21,7 @@ class CameraPreview extends ChangeNotifier {
   final Duration timeout;
   final VoidCallback? onUnauthorized;
   http.Client? _client;
+  Completer<void>? _abort;
   Timer? _timer;
   int _generation = 0;
   bool _disposed = false;
@@ -59,6 +61,8 @@ class CameraPreview extends ChangeNotifier {
     loading = false;
     _timer?.cancel();
     _timer = null;
+    _abort?.complete();
+    _abort = null;
     _client?.close();
     _client = null;
   }
@@ -67,50 +71,47 @@ class CameraPreview extends ChangeNotifier {
     if (_disposed || !active || generation != _generation) return;
     final session = _session!;
     final client = _clientFactory();
+    final abort = Completer<void>();
     _client = client;
+    _abort = abort;
     loading = true;
     _notify();
     try {
-      final result = await (() async {
-        final request = http.Request(
-          'GET',
-          session.server.resolve('/api/v1/preview.jpg'),
-        );
-        request.headers['Authorization'] = 'Bearer ${session.deviceSecret}';
-        request.headers['Accept'] = 'image/jpeg';
-        request.headers['Cache-Control'] = 'no-cache';
-        final response = await client.send(request);
-        if (response.statusCode != 200) {
-          return (response.statusCode, Uint8List(0));
-        }
-        if (!(response.headers['content-type'] ?? '').toLowerCase().startsWith(
-          'image/jpeg',
-        )) {
-          throw const FormatException();
-        }
-        final bytes = BytesBuilder(copy: false);
-        await for (final chunk in response.stream) {
-          if (bytes.length + chunk.length > 8 * 1024 * 1024) {
-            throw const FormatException();
-          }
-          bytes.add(chunk);
-        }
-        return (200, bytes.takeBytes());
-      })().timeout(timeout);
+      final request = http.AbortableRequest(
+        'GET',
+        session.server.resolve('/api/v1/stream.mjpeg'),
+        abortTrigger: abort.future,
+      );
+      request.headers['Authorization'] = 'Bearer ${session.deviceSecret}';
+      request.headers['Accept'] = 'multipart/x-mixed-replace';
+      request.headers['Cache-Control'] = 'no-cache';
+      final response = await client.send(request).timeout(timeout);
       if (_disposed || generation != _generation || !active) return;
-      switch (result.$1) {
+      switch (response.statusCode) {
         case 200:
-          final bytes = result.$2;
-          if (bytes.length < 4 ||
-              bytes[0] != 0xff ||
-              bytes[1] != 0xd8 ||
-              bytes[bytes.length - 2] != 0xff ||
-              bytes.last != 0xd9) {
+          final contentType = response.headers['content-type'] ?? '';
+          if (contentType.toLowerCase().split(';').first.trim() !=
+              'multipart/x-mixed-replace') {
             throw const FormatException();
           }
-          frame = bytes;
-          receivedAt = DateTime.now();
-          message = null;
+          final boundary = RegExp(
+            r';\s*boundary\s*=\s*(?:"([^"]+)"|([^;\s]+))',
+            caseSensitive: false,
+          ).firstMatch(contentType);
+          final marker = boundary?.group(1) ?? boundary?.group(2);
+          if (marker == null) throw const FormatException();
+          await for (final bytes in _frames(
+            response.stream.timeout(timeout),
+            marker,
+          )) {
+            if (_disposed || generation != _generation || !active) return;
+            frame = bytes;
+            receivedAt = DateTime.now();
+            loading = false;
+            message = null;
+            _notify();
+          }
+          message = 'Kết nối camera đã đóng; đang thử lại.';
         case 401:
         case 403:
           message = 'Khóa xem camera bị từ chối.';
@@ -119,7 +120,7 @@ class CameraPreview extends ChangeNotifier {
         case 503:
           message = 'Backend chưa có khung hình camera. Đang chờ…';
         default:
-          message = 'Không tải được ảnh (HTTP ${result.$1}).';
+          message = 'Không tải được ảnh (HTTP ${response.statusCode}).';
       }
     } on TimeoutException {
       if (generation == _generation) {
@@ -132,6 +133,8 @@ class CameraPreview extends ChangeNotifier {
         message = 'Mất kết nối tải ảnh; đang thử lại.';
       }
     } finally {
+      if (!abort.isCompleted) abort.complete();
+      if (identical(_abort, abort)) _abort = null;
       client.close();
       if (identical(_client, client)) _client = null;
       if (!_disposed && generation == _generation && active) {
@@ -153,6 +156,65 @@ class CameraPreview extends ChangeNotifier {
     stop();
     _disposed = true;
     super.dispose();
+  }
+}
+
+// Read each JPEG as soon as its declared payload arrives. Network chunks can
+// split either the multipart headers or the JPEG bytes at any position.
+Stream<Uint8List> _frames(Stream<List<int>> stream, String boundary) async* {
+  const maxHeaderBytes = 4096;
+  const maxFrameBytes = 8 * 1024 * 1024;
+  final header = <int>[];
+  final lengthPattern = RegExp(
+    r'^content-length:\s*(\d+)[ \t]*\r?$',
+    multiLine: true,
+    caseSensitive: false,
+  );
+  Uint8List? jpeg;
+  var written = 0;
+  await for (final chunk in stream) {
+    var offset = 0;
+    while (offset < chunk.length) {
+      if (jpeg == null) {
+        header.add(chunk[offset++]);
+        final size = header.length;
+        if (size > maxHeaderBytes) throw const FormatException();
+        if (size >= 4 &&
+            header[size - 4] == 13 &&
+            header[size - 3] == 10 &&
+            header[size - 2] == 13 &&
+            header[size - 1] == 10) {
+          final fields = latin1.decode(header).trimLeft();
+          final length = int.tryParse(
+            lengthPattern.firstMatch(fields)?.group(1) ?? '',
+          );
+          if (!fields.startsWith('--$boundary\r\n') ||
+              length == null ||
+              length < 4 ||
+              length > maxFrameBytes) {
+            throw const FormatException();
+          }
+          jpeg = Uint8List(length);
+          written = 0;
+          header.clear();
+        }
+        continue;
+      }
+      final count = math.min(jpeg.length - written, chunk.length - offset);
+      jpeg.setRange(written, written + count, chunk, offset);
+      offset += count;
+      written += count;
+      if (written == jpeg.length) {
+        if (jpeg[0] != 0xff ||
+            jpeg[1] != 0xd8 ||
+            jpeg[written - 2] != 0xff ||
+            jpeg.last != 0xd9) {
+          throw const FormatException();
+        }
+        yield jpeg;
+        jpeg = null;
+      }
+    }
   }
 }
 

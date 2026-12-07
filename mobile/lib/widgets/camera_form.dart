@@ -43,12 +43,12 @@ class _CameraFormState extends State<CameraForm> {
           enabled: !widget.busy,
           maxLength: 128,
           decoration: const InputDecoration(
-            labelText: 'Nhãn camera',
+            labelText: 'Tên camera',
+            counterText: '',
             border: OutlineInputBorder(),
           ),
-          validator: (value) => value == null || value.trim().isEmpty
-              ? 'Nhập nhãn camera.'
-              : null,
+          validator: (value) =>
+              value == null || value.trim().isEmpty ? 'Nhập tên camera.' : null,
         ),
         const SizedBox(height: 12),
         TextFormField(
@@ -59,15 +59,14 @@ class _CameraFormState extends State<CameraForm> {
           enableSuggestions: false,
           enableIMEPersonalizedLearning: false,
           decoration: InputDecoration(
-            labelText: 'URL RTSP',
+            labelText: 'Địa chỉ camera',
             errorMaxLines: 4,
             hintText: 'rtsp://host:554/path',
-            helperText: 'URL có thể chứa mật khẩu. Chỉ gửi tới backend đã ghép; không lưu URL trên app.',
-            helperMaxLines: 3,
+            helperText: 'Địa chỉ có thể chứa mật khẩu.',
             border: const OutlineInputBorder(),
             suffixIcon: IconButton(
               onPressed: () => setState(() => _showUrl = !_showUrl),
-              tooltip: _showUrl ? 'Ẩn URL' : 'Hiện URL',
+              tooltip: _showUrl ? 'Ẩn địa chỉ' : 'Hiện địa chỉ',
               icon: Icon(_showUrl ? Icons.visibility_off : Icons.visibility),
             ),
           ),
@@ -84,7 +83,7 @@ class _CameraFormState extends State<CameraForm> {
         FilledButton.icon(
           onPressed: widget.busy ? null : _submit,
           icon: const Icon(Icons.videocam_outlined),
-          label: Text(widget.busy ? 'Đang gửi cấu hình…' : 'Kết nối camera'),
+          label: Text(widget.busy ? 'Đang kết nối…' : 'Kết nối camera'),
         ),
       ],
     ),

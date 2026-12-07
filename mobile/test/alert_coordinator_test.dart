@@ -8,6 +8,63 @@ import 'package:mobile/services/alert_coordinator.dart';
 import 'support/fakes.dart';
 
 void main() {
+  test(
+    'deleted history stays hidden after replay and restore; new alerts work',
+    () {
+      final alarm = FakeAlarm();
+      final alerts = AlertCoordinator(alarm: alarm)..reset('installation-demo');
+      final event = FallEvent.fromJson(eventFixture());
+      alerts.handleEvent(event, 'REST', foreground: true, replay: true);
+      alerts.deleteFromHistory(event.eventId);
+      alerts.handleEvent(event, 'WS', foreground: true);
+      expect(alerts.entries, isEmpty);
+      expect(alerts.detailOpen, false);
+      expect(alarm.played, isEmpty);
+
+      final saved = alerts.storedEntries.reversed
+          .map((entry) => AlertEntry.fromStorage(entry.toStorage()))
+          .toList();
+      alerts.reset('installation-demo', restored: saved);
+      alerts.handleEvent(event, 'REST', foreground: true, replay: true);
+      expect(alerts.entries, isEmpty);
+      final next = FallEvent.fromJson({
+        ...eventFixture(),
+        'event_id': 'evt-new',
+      });
+      alerts.handleEvent(next, 'WS', foreground: true);
+      expect(alerts.entries.single.event.eventId, next.eventId);
+      expect(alarm.played, [next.eventId]);
+      alerts.dispose();
+    },
+  );
+
+  test(
+    'clearing history stops sound and preserves an acknowledgement in flight',
+    () async {
+      final alarm = FakeAlarm();
+      final alerts = AlertCoordinator(alarm: alarm)..reset('installation-demo');
+      final first = FallEvent.fromJson(eventFixture());
+      alerts.handleEvent(first, 'WS', foreground: true);
+      final network = Completer<void>();
+      final ack = alerts.acknowledge(first.eventId, () => network.future);
+      final next = FallEvent.fromJson({
+        ...eventFixture(),
+        'event_id': 'evt-next',
+      });
+      alerts.handleEvent(next, 'WS', foreground: true);
+      alerts.clearHistory();
+      expect(alerts.entries, isEmpty);
+      expect(alerts.selected, isNull);
+      expect(alerts.detailOpen, false);
+      expect(alarm.stops, 2);
+      network.complete();
+      await ack;
+      expect(alerts.entryFor(first.eventId)!.ackState, AckState.confirmed);
+      expect(alerts.storedEntries.every((entry) => entry.hidden), true);
+      alerts.dispose();
+    },
+  );
+
   test('WS repeated three times + FCM same ID creates only one alert', () {
     final alarm = FakeAlarm();
     final alerts = AlertCoordinator(alarm: alarm)..reset('installation-demo');
