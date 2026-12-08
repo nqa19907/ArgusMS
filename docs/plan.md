@@ -753,6 +753,147 @@ Có file pose/interface/mock/buffer/factory cơ bản, ai_smoke chạy được,
 
 PASS khi ba ví dụ contract đều chạy, pose đọc clip hết không crash, có ít nhất một cache đúng schema và split không trùng group. Nếu dataset chưa tải được cuối ngày 3, tiếp tục tích hợp pretrained model P0 và giữ phần dữ liệu ở mức pilot đến ngày 5; tiếp tục tìm nguồn hợp lệ trong giờ đã dành, không lấy tuần 3 làm tuần cài môi trường. Không tự nhận model phát hiện ngã chỉ vì skeleton đã vẽ được. 
 
+#### Hướng dẫn bổ sung clip đánh giá
+
+Chạy các lệnh từ thư mục gốc của repo.
+
+##### 1. Chuẩn bị nguồn và manifest
+
+Đặt video hoặc thư mục RGB trong `data/raw/` (đã gitignore). Nguồn URFD:
+https://fenix.ur.edu.pl/~mkepski/ds/uf.html . Trang nguồn cung cấp RGB, dữ liệu
+đồng bộ và điều kiện CC BY-NC-SA 4.0 dành cho học thuật phi thương mại. Giữ
+thông tin trích dẫn theo nguồn. Không suy đoán FPS từ tên dataset.
+
+Tạo file JSON metadata cục bộ gồm một danh sách record theo schema sau;
+các giá trị minh họa phải được thay bằng clip có thật:
+
+```json
+[
+  {
+    "clip_id": "recording01-cam0",
+    "path": "data/raw/recording01-cam0",
+    "group_id": "recording01",
+    "recording_id": "recording01",
+    "subject_id": "unknown",
+    "camera_id": "cam0",
+    "fps": null,
+    "timestamps_path": "data/raw/recording01-cam0-timestamps.csv",
+    "source": "URL nguồn hoặc mô tả clip tự quay có sự đồng ý",
+    "license": "Điều kiện sử dụng đã xác minh"
+  }
+]
+```
+
+- Có ít nhất hai group để chia validation/test. Cùng recording/sự kiện ở hai
+  góc camera phải cùng `recording_id` và `group_id`. Clip cắt từ cùng recording
+  cũng giữ nguyên nhóm. Khi đã biết danh tính và muốn chia theo subject, dùng
+  cùng group cho mọi recording của subject đó. `unknown` chỉ dùng cho subject
+  chưa biết; không dùng làm group.
+- Thư mục ảnh được đọc theo thứ tự số tự nhiên, không phải thứ tự từ điển.
+  `timestamps_path` là CSV `frame_id,time_s`, index **0 đến N-1**, thời gian
+  nguồn tính bằng giây, hữu hạn, không âm và tăng nghiêm ngặt. Chuẩn hóa dữ
+  liệu đồng bộ của nguồn về CSV này, chọn đúng camera; không đưa trực tiếp
+  CSV URFD chưa chuyển schema vào chương trình.
+- Nếu nguồn là CFR đã xác minh, đặt `fps` dương và bỏ `timestamps_path`.
+  Timestamp khi đó là `frame_index / fps`. Nguồn VFR hoặc ảnh có frame mất
+  cần timestamp thật; không ép thành CFR để tính vận tốc.
+- Mọi đường dẫn trong manifest tính từ root repo. ID clip chỉ gồm chữ ASCII,
+  số, dấu chấm, gạch nối và gạch dưới, dùng làm tên cache an toàn.
+
+```powershell
+.\.venv\Scripts\python.exe -m evaluation.manifest --metadata local-clips.json
+```
+
+Lệnh kiểm tra đường dẫn/FPS khai báo, chống trùng ID/đường dẫn, tạo `clips.csv`
+và split theo group với seed 42. Lần chạy sau giữ split đã có và từ chối dữ
+liệu không khớp; không tự chia lại tập test. Khi cần bổ sung corpus, xem xét
+thay đổi manifest/split có chủ ý trước khi tuning. Các nhóm không giao nhau
+không tự bảo đảm cân bằng loại hoạt động; cần soát lại thành phần tập.
+
+##### 2. Gán nhãn sau khi xem video
+
+Điền `data/labels/intervals.csv`: `clip_id,onset_s,impact_s,end_s,label`.
+Khoảng thời gian theo quy ước `[onset_s,end_s)`:
+
+- `fall`: onset bắt đầu diễn biến ngã, impact lúc chạm đất, end kết thúc
+  đoạn sự kiện đã đánh dấu; cần `onset <= impact <= end`.
+- `adl`, `hard_negative`, `lying`, `occlusion`: onset là đầu đoạn đã soát,
+  end là cuối đoạn; impact để trống.
+- Khoảng ngoài nhãn giữ `unknown`. Không gán toàn clip có ngã thành positive,
+  và không mặc định phần chưa xem là negative. Các khoảng không chồng nhau.
+
+Điền `evaluation/cases.csv` bằng clip thật, split từ `splits.json`, kỳ vọng và
+khoảng thời gian tương ứng. Cần phủ ngã, ADL, nằm sẵn, che khuất; chỉ chọn
+ngưỡng bằng validation. Chưa có clip thì giữ bảng chưa có dòng dữ liệu.
+
+##### 3. Trích xuất và đọc cache
+
+```powershell
+.\.venv\Scripts\python.exe -m evaluation.extract --clip-id recording01-cam0
+```
+
+Chạy không có `--clip-id` để trích tất cả. Model chỉ được load một lần cho
+cả lượt chạy, tracker/buffer reset giữa clip. Cache trong `data/features/`
+được bỏ qua nếu nội dung nguồn/model, config, nhãn và phiên bản feature còn
+khớp. Đổi bất kỳ thành phần nào sẽ trích lại; `--overwrite` buộc trích lại.
+File được ghi nguyên tử để lượt bị ngắt không tạo cache hoàn tất giả.
+
+Schema `.npz` (đọc với `np.load(path, allow_pickle=False)`):
+
+| Key | Shape / ý nghĩa |
+| --- | --- |
+| `features`, `validity` | `[T,54]` float32 / bool |
+| `timestamps`, `frame_ids` | `[T]` thời gian nguồn / index nguồn |
+| `track_ids`, `segment_ids` | `[T]` ID theo clip; segment mới sau gap dài |
+| `labels` | `[T]` nhãn hoặc `unknown` |
+| `keypoints`, `valid_keypoints` | `[T,17,3]` pixel COCO17 / `[T,17]` mask |
+| `bboxes`, `image_heights` | `[T,4]` xyxy / `[T]` chiều cao ảnh |
+| `window_ready`, `window_start` | `[T]` chất lượng đủ cửa sổ / đầu cửa sổ |
+| `metadata_json` | Unicode JSON scalar: hash nguồn/model, config, provenance |
+
+T là số quan sát `(tick,track)`, không phải số frame gốc. Nhiều track có thể
+cùng timestamp; từng track/segment tăng theo thời gian. Frame không có track
+có `track_id=-1` và mask false; không bỏ mất dấu vết khoảng trống.
+
+Mỗi hàng có 54 đặc trưng. `features[t]` là **hàng cuối của cửa sổ nhân quả
+kết thúc tại t**. Khi cần dựng lại toàn cửa sổ, dùng raw pose, buffer và
+`normalize_window()` trong `evaluation/extract.py`. Phép chuẩn hóa dùng chung
+với pipeline nằm trong `backend/ai/features.py`. Xem `feature_version` trong
+`metadata_json` trước khi dùng lại cache.
+
+Clip kiểm thử tổng hợp trong `runtime/` chỉ dùng kiểm tra I/O và timestamp,
+không đưa vào manifest/split đánh giá AI.
+
+#### Tích hợp detector cho SV2
+
+```python
+from backend.ai.factory import create_detector, load_settings
+
+settings = load_settings()
+detector = create_detector({**settings, "mode": "mock"})
+try:
+    update = detector.process(packet)  # packet: backend.contracts.FramePacket
+    payload = update.to_dict()         # JSON-safe, schema_version=1, is_test=True
+finally:
+    detector.close()
+```
+
+Mock mặc định luân phiên ba trường hợp: không người, một người đứng, pose
+thiếu khớp. Gọi lại frame mới nhất trả nguyên update cũ; đổi camera/session
+khởi động lại fixture. Có thể truyền fixture candidate tùy chỉnh khi cần
+test trạng thái nghi ngờ. Mock đánh dấu output bằng `is_test=True`.
+
+`create_detector()` hỗ trợ `mode: mock` và `mode: pretrained`. Chế độ
+`pretrained` dùng weights và ngưỡng trong `configs/ai.yaml` để phân tích
+diễn biến ngã theo thời gian. `create_pose_estimator()` và smoke `--mode pose`
+chạy pose độc lập để kiểm tra box và điểm khớp.
+
+`PoseBuffer.add(packet, poses)` trả true khi nhận tick mới; gọi
+`window(track_id)` lấy lịch sử bounded, ready/valid_fraction. Timestamp
+runtime là monotonic nhận frame; offline là thời gian nguồn. Không đếm lại
+frame trùng, không nội suy khớp, không nối qua gap hợp lệ >0.3 giây, không
+dùng track ID chưa được gán. Mỗi detector/buffer thuộc một inference worker.
+
 ### 6.1.2. Tuần 1 — SV2: Backend, RTSP và ghép thiết bị chạy từ điện thoại 
 
 #### A. Mục tiêu của tuần 
