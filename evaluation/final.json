@@ -1,0 +1,829 @@
+{
+  "status": "measured",
+  "measured_at_utc": "2026-12-02T00:04:13.526094+00:00",
+  "split": "test",
+  "groups": [
+    "urfd-adl-06",
+    "urfd-adl-07",
+    "urfd-adl-08",
+    "urfd-adl-09",
+    "urfd-adl-10",
+    "urfd-fall-06",
+    "urfd-fall-07",
+    "urfd-fall-08",
+    "urfd-fall-09",
+    "urfd-fall-10",
+    "gmdcsa24-s3"
+  ],
+  "matching_grace_seconds": 5,
+  "selected_run": null,
+  "runs": [
+    {
+      "model_id": "yolo11n-pose:869e83fcdffdc7371fa4e34cd8e51c838cc729571d1635e5141e3075e9319dc0:coco17_window54_v2:rules-v2:341655794210",
+      "config": {
+        "mode": "pretrained",
+        "pose_weights": "models/yolo11n-pose.pt",
+        "pose_weights_sha256": "869e83fcdffdc7371fa4e34cd8e51c838cc729571d1635e5141e3075e9319dc0",
+        "device": "cpu",
+        "image_size": 480,
+        "tracker": "bytetrack.yaml",
+        "pose_schema": "COCO17",
+        "sample_hz": 10,
+        "window_samples": 30,
+        "max_pose_gap_seconds": 0.3,
+        "min_valid_window_fraction": 0.8,
+        "confirmation_seconds": 0.1,
+        "recovery_seconds": 3.0,
+        "cooldown_seconds": 60,
+        "thresholds": {
+          "torso_angle_degrees": 60.0,
+          "bbox_aspect_ratio": 0.64,
+          "hip_descent_velocity": 0.7,
+          "onset_max_seconds": 1.0,
+          "min_onset_history_seconds": 0.5,
+          "min_candidate_evidence": 2,
+          "min_hip_drop_fraction": 0.12,
+          "box_drop_min_top_fraction": 0.25,
+          "box_drop_max_height_fraction": 0.8,
+          "box_top_descent_velocity": 0.65,
+          "low_box_hysteresis_fraction": 0.1
+        },
+        "state_machine": {
+          "require_onset": true,
+          "latch_until_recovery": true,
+          "rearm_requires_recovery_and_cooldown": true
+        }
+      },
+      "config_sha256": "341655794210eead8c332eb69aa06eda5d172a87f680883a55d148486a8b98d6",
+      "clip_count": 16,
+      "events": {
+        "tp": 3,
+        "fp": 0,
+        "fn": 6,
+        "duplicates": 0,
+        "negative_alerts": 0,
+        "duration_seconds": 94.9524208832864,
+        "negative_seconds": 52.28436666666667,
+        "precision": 1.0,
+        "recall": 0.3333333333333333,
+        "f1": 0.5,
+        "false_alarms_per_negative_hour": 0.0
+      },
+      "windows": {
+        "tp": 11,
+        "fp": 0,
+        "fn": 127,
+        "tn": 481,
+        "precision": 1.0,
+        "recall": 0.07971014492753623,
+        "f1": 0.1476510067114094
+      },
+      "inference_ms": {
+        "count": 2769,
+        "p50": 25.022400004672818,
+        "p95": 61.47372000123141
+      },
+      "inference_scope": "full_runtime",
+      "onset_to_confirmation_seconds": {
+        "count": 3,
+        "p50": 0.5679999999999996,
+        "p95": 0.5967999999999997
+      },
+      "clips": {
+        "adl-06": {
+          "tp": 0,
+          "fp": 0,
+          "fn": 0,
+          "duplicates": 0,
+          "negative_alerts": 0,
+          "duration_seconds": 7.613,
+          "negative_seconds": 7.613,
+          "confirmed_timestamps_seconds": [],
+          "onset_to_confirmation_seconds": []
+        },
+        "adl-07": {
+          "tp": 0,
+          "fp": 0,
+          "fn": 0,
+          "duplicates": 0,
+          "negative_alerts": 0,
+          "duration_seconds": 5.959,
+          "negative_seconds": 5.959,
+          "confirmed_timestamps_seconds": [],
+          "onset_to_confirmation_seconds": []
+        },
+        "adl-08": {
+          "tp": 0,
+          "fp": 0,
+          "fn": 0,
+          "duplicates": 0,
+          "negative_alerts": 0,
+          "duration_seconds": 5.959,
+          "negative_seconds": 5.959,
+          "confirmed_timestamps_seconds": [],
+          "onset_to_confirmation_seconds": []
+        },
+        "adl-09": {
+          "tp": 0,
+          "fp": 0,
+          "fn": 0,
+          "duplicates": 0,
+          "negative_alerts": 0,
+          "duration_seconds": 4.961,
+          "negative_seconds": 4.961,
+          "confirmed_timestamps_seconds": [],
+          "onset_to_confirmation_seconds": []
+        },
+        "adl-10": {
+          "tp": 0,
+          "fp": 0,
+          "fn": 0,
+          "duplicates": 0,
+          "negative_alerts": 0,
+          "duration_seconds": 9.968,
+          "negative_seconds": 9.968,
+          "confirmed_timestamps_seconds": [],
+          "onset_to_confirmation_seconds": []
+        },
+        "fall-06": {
+          "tp": 1,
+          "fp": 0,
+          "fn": 0,
+          "duplicates": 0,
+          "negative_alerts": 0,
+          "duration_seconds": 3.303,
+          "negative_seconds": 0,
+          "confirmed_timestamps_seconds": [
+            1.401
+          ],
+          "onset_to_confirmation_seconds": [
+            0.46699999999999997
+          ]
+        },
+        "fall-07": {
+          "tp": 1,
+          "fp": 0,
+          "fn": 0,
+          "duplicates": 0,
+          "negative_alerts": 0,
+          "duration_seconds": 5.172,
+          "negative_seconds": 0,
+          "confirmed_timestamps_seconds": [
+            3.703
+          ],
+          "onset_to_confirmation_seconds": [
+            0.5999999999999996
+          ]
+        },
+        "fall-08": {
+          "tp": 0,
+          "fp": 0,
+          "fn": 1,
+          "duplicates": 0,
+          "negative_alerts": 0,
+          "duration_seconds": 3.003,
+          "negative_seconds": 0,
+          "confirmed_timestamps_seconds": [],
+          "onset_to_confirmation_seconds": []
+        },
+        "fall-09": {
+          "tp": 1,
+          "fp": 0,
+          "fn": 0,
+          "duplicates": 0,
+          "negative_alerts": 0,
+          "duration_seconds": 6.139,
+          "negative_seconds": 0,
+          "confirmed_timestamps_seconds": [
+            4.805
+          ],
+          "onset_to_confirmation_seconds": [
+            0.5679999999999996
+          ]
+        },
+        "fall-10": {
+          "tp": 0,
+          "fp": 0,
+          "fn": 1,
+          "duplicates": 0,
+          "negative_alerts": 0,
+          "duration_seconds": 4.304,
+          "negative_seconds": 0,
+          "confirmed_timestamps_seconds": [],
+          "onset_to_confirmation_seconds": []
+        },
+        "gmdcsa24-s3-fall-02": {
+          "tp": 0,
+          "fp": 0,
+          "fn": 1,
+          "duplicates": 0,
+          "negative_alerts": 0,
+          "duration_seconds": 6.561844727891157,
+          "negative_seconds": 0,
+          "confirmed_timestamps_seconds": [],
+          "onset_to_confirmation_seconds": []
+        },
+        "gmdcsa24-s3-fall-10": {
+          "tp": 0,
+          "fp": 0,
+          "fn": 1,
+          "duplicates": 0,
+          "negative_alerts": 0,
+          "duration_seconds": 4.385710941475827,
+          "negative_seconds": 0,
+          "confirmed_timestamps_seconds": [],
+          "onset_to_confirmation_seconds": []
+        },
+        "gmdcsa24-s3-fall-13": {
+          "tp": 0,
+          "fp": 0,
+          "fn": 1,
+          "duplicates": 0,
+          "negative_alerts": 0,
+          "duration_seconds": 4.049723140495868,
+          "negative_seconds": 0,
+          "confirmed_timestamps_seconds": [],
+          "onset_to_confirmation_seconds": []
+        },
+        "gmdcsa24-s3-fall-15": {
+          "tp": 0,
+          "fp": 0,
+          "fn": 1,
+          "duplicates": 0,
+          "negative_alerts": 0,
+          "duration_seconds": 5.682766274509804,
+          "negative_seconds": 0,
+          "confirmed_timestamps_seconds": [],
+          "onset_to_confirmation_seconds": []
+        },
+        "gmdcsa24-s3-adl-01": {
+          "tp": 0,
+          "fp": 0,
+          "fn": 0,
+          "duplicates": 0,
+          "negative_alerts": 0,
+          "duration_seconds": 8.753704980842913,
+          "negative_seconds": 8.720166666666668,
+          "confirmed_timestamps_seconds": [],
+          "onset_to_confirmation_seconds": []
+        },
+        "gmdcsa24-s3-adl-02": {
+          "tp": 0,
+          "fp": 0,
+          "fn": 0,
+          "duplicates": 0,
+          "negative_alerts": 0,
+          "duration_seconds": 9.137670818070818,
+          "negative_seconds": 9.1042,
+          "confirmed_timestamps_seconds": [],
+          "onset_to_confirmation_seconds": []
+        }
+      },
+      "cases": {
+        "urfd-adl-06": {
+          "clip_id": "adl-06",
+          "scenario": "",
+          "interval_seconds": [
+            0.0,
+            7.613
+          ],
+          "expected": "no_fall_confirmed",
+          "confirmed_timestamps_seconds": [],
+          "passed": true
+        },
+        "urfd-adl-07": {
+          "clip_id": "adl-07",
+          "scenario": "",
+          "interval_seconds": [
+            0.0,
+            5.959
+          ],
+          "expected": "no_fall_confirmed",
+          "confirmed_timestamps_seconds": [],
+          "passed": true
+        },
+        "urfd-adl-08": {
+          "clip_id": "adl-08",
+          "scenario": "",
+          "interval_seconds": [
+            0.0,
+            5.959
+          ],
+          "expected": "no_fall_confirmed",
+          "confirmed_timestamps_seconds": [],
+          "passed": true
+        },
+        "urfd-adl-09": {
+          "clip_id": "adl-09",
+          "scenario": "",
+          "interval_seconds": [
+            0.0,
+            4.961
+          ],
+          "expected": "no_fall_confirmed",
+          "confirmed_timestamps_seconds": [],
+          "passed": true
+        },
+        "urfd-adl-10": {
+          "clip_id": "adl-10",
+          "scenario": "",
+          "interval_seconds": [
+            0.0,
+            9.968
+          ],
+          "expected": "no_fall_confirmed",
+          "confirmed_timestamps_seconds": [],
+          "passed": true
+        },
+        "urfd-fall-06": {
+          "clip_id": "fall-06",
+          "scenario": "",
+          "interval_seconds": [
+            0.934,
+            3.303
+          ],
+          "expected": "one_fall_confirmed",
+          "confirmed_timestamps_seconds": [
+            1.401
+          ],
+          "passed": true
+        },
+        "urfd-fall-07": {
+          "clip_id": "fall-07",
+          "scenario": "",
+          "interval_seconds": [
+            3.103,
+            5.172
+          ],
+          "expected": "one_fall_confirmed",
+          "confirmed_timestamps_seconds": [
+            3.703
+          ],
+          "passed": true
+        },
+        "urfd-fall-08": {
+          "clip_id": "fall-08",
+          "scenario": "",
+          "interval_seconds": [
+            1.101,
+            3.003
+          ],
+          "expected": "one_fall_confirmed",
+          "confirmed_timestamps_seconds": [],
+          "passed": false
+        },
+        "urfd-fall-09": {
+          "clip_id": "fall-09",
+          "scenario": "",
+          "interval_seconds": [
+            4.237,
+            6.139
+          ],
+          "expected": "one_fall_confirmed",
+          "confirmed_timestamps_seconds": [
+            4.805
+          ],
+          "passed": true
+        },
+        "urfd-fall-10": {
+          "clip_id": "fall-10",
+          "scenario": "",
+          "interval_seconds": [
+            1.401,
+            4.304
+          ],
+          "expected": "one_fall_confirmed",
+          "confirmed_timestamps_seconds": [],
+          "passed": false
+        },
+        "gmdcsa24-s3-fall-02": {
+          "clip_id": "gmdcsa24-s3-fall-02",
+          "scenario": "",
+          "interval_seconds": [
+            3.5523000000000002,
+            6.528366666666667
+          ],
+          "expected": "one_fall_confirmed",
+          "confirmed_timestamps_seconds": [],
+          "passed": false
+        },
+        "gmdcsa24-s3-fall-10": {
+          "clip_id": "gmdcsa24-s3-fall-10",
+          "scenario": "",
+          "interval_seconds": [
+            2.0161333333333333,
+            4.352233333333333
+          ],
+          "expected": "one_fall_confirmed",
+          "confirmed_timestamps_seconds": [],
+          "passed": false
+        },
+        "gmdcsa24-s3-fall-13": {
+          "clip_id": "gmdcsa24-s3-fall-13",
+          "scenario": "",
+          "interval_seconds": [
+            1.4722333333333335,
+            4.016266666666667
+          ],
+          "expected": "one_fall_confirmed",
+          "confirmed_timestamps_seconds": [],
+          "passed": false
+        },
+        "gmdcsa24-s3-fall-15": {
+          "clip_id": "gmdcsa24-s3-fall-15",
+          "scenario": "",
+          "interval_seconds": [
+            2.3361333333333336,
+            5.6163
+          ],
+          "expected": "one_fall_confirmed",
+          "confirmed_timestamps_seconds": [],
+          "passed": false
+        },
+        "gmdcsa24-s3-adl-01": {
+          "clip_id": "gmdcsa24-s3-adl-01",
+          "scenario": "",
+          "interval_seconds": [
+            0.0,
+            8.720166666666668
+          ],
+          "expected": "no_fall_confirmed",
+          "confirmed_timestamps_seconds": [],
+          "passed": true
+        },
+        "gmdcsa24-s3-adl-02": {
+          "clip_id": "gmdcsa24-s3-adl-02",
+          "scenario": "",
+          "interval_seconds": [
+            0.0,
+            9.1042
+          ],
+          "expected": "no_fall_confirmed",
+          "confirmed_timestamps_seconds": [],
+          "passed": true
+        }
+      }
+    }
+  ],
+  "evaluation_context": {
+    "source_commit": "eee385e4d07459e02261fe6917d737652bae51a6",
+    "config_selection_split": "val",
+    "prior_test_use": "This test split was used in earlier threshold comparisons.",
+    "current_run": "One offline replay from source frames with the locked validation configuration.",
+    "unmeasured_metrics": [
+      "live_rtsp_ai_fps",
+      "fcm_latency_seconds",
+      "android_delivery_latency_seconds"
+    ]
+  },
+  "week4_checks": {
+    "offline_validation_smoke": {
+      "source_kind": "file_replay",
+      "device": "cpu",
+      "preview_enabled": false,
+      "fps_basis": "Elapsed wall time from opening the source through cleanup, including the first inference.",
+      "clips": {
+        "fall-02": {
+          "elapsed_seconds": 5.732,
+          "frames": 110,
+          "processing_fps": 19.19,
+          "sampled_frames": 37,
+          "sampled_fps": 6.46,
+          "confirmed_timestamps_seconds": [2.202]
+        },
+        "gmdcsa24-s1-adl-01": {
+          "elapsed_seconds": 8.778,
+          "frames": 245,
+          "processing_fps": 27.91,
+          "sampled_frames": 82,
+          "sampled_fps": 9.34,
+          "confirmed_timestamps_seconds": []
+        }
+      }
+    },
+    "cpu_stage_profile": {
+      "clip_id": "fall-02",
+      "method": "perf_counter around runtime calls, including the first inference. Scorer time includes the feature calls listed below.",
+      "pose": {"calls": 110, "cumulative_ms": 3466.214},
+      "rule_scorer": {"calls": 41, "cumulative_ms": 42.692},
+      "feature_normalization": {"calls": 32, "cumulative_ms": 30.481},
+      "feature_kinematics": {"calls": 4, "cumulative_ms": 1.195},
+      "state_machine": {"calls": 110, "cumulative_ms": 0.741}
+    },
+    "backend_paced_video": {
+      "source_kind": "timestamp_paced_video_fixture",
+      "fall_clip_id": "gmdcsa24-s2-fall-19",
+      "adl_clip_id": "gmdcsa24-s1-adl-01",
+      "elapsed_seconds": 26.172,
+      "events_after_fall": 1,
+      "events_after_adl": 1,
+      "ready_sessions": 2,
+      "recovered_after_source_end": true
+    },
+    "regressions": {"pytest_passed": 43, "pytest_subtests_passed": 6}
+  },
+  "limitations": [
+    "Earlier threshold comparisons used the test split. Its replay is a reference result on the locked configuration. A fresh, independent labeled test is pending.",
+    "The reference replay covers 9 annotated falls and 52.28 seconds of ADL. Six falls were missed. Zero observed false alarms over this ADL duration cannot establish a dependable hourly alarm rate.",
+    "A physical RTSP source was unavailable. Physical camera coverage, RTSP reconnect, live FPS, the 20-30 minute stability run, and end-to-end Android delivery remain unverified."
+  ],
+  "subject4_replay": {
+    "status": "measured",
+    "dataset": "GMDCSA24 Subject 4",
+    "source_dataset_commit": "5abac7693229900cf80f722e878fbb119211fc1c",
+    "source_labels": {
+      "adl": "https://raw.githubusercontent.com/ekramalam/GMDCSA24-A-Dataset-for-Human-Fall-Detection-in-Videos/5abac7693229900cf80f722e878fbb119211fc1c/Subject%204/ADL.csv",
+      "fall": "https://raw.githubusercontent.com/ekramalam/GMDCSA24-A-Dataset-for-Human-Fall-Detection-in-Videos/5abac7693229900cf80f722e878fbb119211fc1c/Subject%204/Fall.csv"
+    },
+    "measured_at_utc": "2026-12-08T13:34:06.645689+00:00",
+    "source_commit": "30e9086a077a2369c9b2ee265d2a2b36a4c5afb0",
+    "model_id": "yolo11n-pose:869e83fcdffdc7371fa4e34cd8e51c838cc729571d1635e5141e3075e9319dc0:coco17_window54_v2:rules-v2:341655794210",
+    "config_source": "runs[0].config",
+    "config_sha256": "341655794210eead8c332eb69aa06eda5d172a87f680883a55d148486a8b98d6",
+    "inference_scope": "full_runtime",
+    "protocol": "Replay all source frames offline through the pretrained detector and fall state machine. Reset tracking and state for every clip. Reuse the original test's locked settings.",
+    "clip_count": 37,
+    "duration_seconds": 289.062868,
+    "elapsed_seconds": 327.471,
+    "inference_ms": {
+      "count": 8628,
+      "p50": 25.225949997548014,
+      "p95": 72.01020999054889
+    },
+    "clip_metrics": {
+      "prediction_rule": "A clip is positive if it contains at least one confirmed alert.",
+      "tp": 2,
+      "fp": 1,
+      "fn": 15,
+      "tn": 19,
+      "fall_clip_recall": 0.117647,
+      "adl_alert_count": 1,
+      "adl_seconds": 194.461502
+    },
+    "onset_check": {
+      "rule": "Check the first alert at or after the published fall onset and within 5 seconds of that onset, bounded by the end of the video.",
+      "fall_clips_with_annotated_onset": 16,
+      "fall_clips_with_matching_alert": 1,
+      "fall_clips_without_matching_alert": 15,
+      "alerts_before_onset": 0,
+      "alerts_after_window": 0,
+      "excluded_fall_clip_missing_onset": "gmdcsa24-s4-fall-15",
+      "matched_onset_to_confirmation_seconds": [
+        0.411475
+      ]
+    },
+    "event_metrics": null,
+    "limitations": [
+      "The dataset lists action intervals but does not supply impact timestamps for the original onset-to-impact-plus-5-second event matching rule.",
+      "The published Fall 09 interval is written as [2.3 6]. This replay reads 2.3 seconds as its onset. Fall 15 has a fall label without an onset.",
+      "The metrics cover one participant. Some clips show alternate views or contain more than one described fall movement."
+    ],
+    "clips": {
+      "gmdcsa24-s4-adl-01": {
+        "dataset_label": "ADL",
+        "duration_seconds": 12.4014,
+        "frames": 370,
+        "confirmed_timestamps_seconds": []
+      },
+      "gmdcsa24-s4-adl-02": {
+        "dataset_label": "ADL",
+        "duration_seconds": 10.561467,
+        "frames": 315,
+        "confirmed_timestamps_seconds": []
+      },
+      "gmdcsa24-s4-adl-03": {
+        "dataset_label": "ADL",
+        "duration_seconds": 8.9457,
+        "frames": 267,
+        "confirmed_timestamps_seconds": []
+      },
+      "gmdcsa24-s4-adl-04": {
+        "dataset_label": "ADL",
+        "duration_seconds": 13.009467,
+        "frames": 388,
+        "confirmed_timestamps_seconds": []
+      },
+      "gmdcsa24-s4-adl-05": {
+        "dataset_label": "ADL",
+        "duration_seconds": 7.361667,
+        "frames": 220,
+        "confirmed_timestamps_seconds": [
+          2.610045
+        ]
+      },
+      "gmdcsa24-s4-adl-06": {
+        "dataset_label": "ADL",
+        "duration_seconds": 6.5776,
+        "frames": 196,
+        "confirmed_timestamps_seconds": []
+      },
+      "gmdcsa24-s4-adl-07": {
+        "dataset_label": "ADL",
+        "duration_seconds": 4.9934,
+        "frames": 149,
+        "confirmed_timestamps_seconds": []
+      },
+      "gmdcsa24-s4-adl-08": {
+        "dataset_label": "ADL",
+        "duration_seconds": 12.3375,
+        "frames": 368,
+        "confirmed_timestamps_seconds": []
+      },
+      "gmdcsa24-s4-adl-09": {
+        "dataset_label": "ADL",
+        "duration_seconds": 12.129467,
+        "frames": 362,
+        "confirmed_timestamps_seconds": []
+      },
+      "gmdcsa24-s4-adl-10": {
+        "dataset_label": "ADL",
+        "duration_seconds": 12.8012,
+        "frames": 382,
+        "confirmed_timestamps_seconds": []
+      },
+      "gmdcsa24-s4-adl-11": {
+        "dataset_label": "ADL",
+        "duration_seconds": 10.721467,
+        "frames": 320,
+        "confirmed_timestamps_seconds": []
+      },
+      "gmdcsa24-s4-adl-12": {
+        "dataset_label": "ADL",
+        "duration_seconds": 8.6093,
+        "frames": 257,
+        "confirmed_timestamps_seconds": []
+      },
+      "gmdcsa24-s4-adl-13": {
+        "dataset_label": "ADL",
+        "duration_seconds": 5.489533,
+        "frames": 164,
+        "confirmed_timestamps_seconds": []
+      },
+      "gmdcsa24-s4-adl-14": {
+        "dataset_label": "ADL",
+        "duration_seconds": 8.305667,
+        "frames": 248,
+        "confirmed_timestamps_seconds": []
+      },
+      "gmdcsa24-s4-adl-15": {
+        "dataset_label": "ADL",
+        "duration_seconds": 5.329567,
+        "frames": 159,
+        "confirmed_timestamps_seconds": []
+      },
+      "gmdcsa24-s4-adl-16": {
+        "dataset_label": "ADL",
+        "duration_seconds": 7.137567,
+        "frames": 213,
+        "confirmed_timestamps_seconds": []
+      },
+      "gmdcsa24-s4-adl-17": {
+        "dataset_label": "ADL",
+        "duration_seconds": 6.225367,
+        "frames": 186,
+        "confirmed_timestamps_seconds": []
+      },
+      "gmdcsa24-s4-adl-18": {
+        "dataset_label": "ADL",
+        "duration_seconds": 14.097433,
+        "frames": 421,
+        "confirmed_timestamps_seconds": []
+      },
+      "gmdcsa24-s4-adl-19": {
+        "dataset_label": "ADL",
+        "duration_seconds": 9.905333,
+        "frames": 296,
+        "confirmed_timestamps_seconds": []
+      },
+      "gmdcsa24-s4-adl-20": {
+        "dataset_label": "ADL",
+        "duration_seconds": 17.5214,
+        "frames": 523,
+        "confirmed_timestamps_seconds": []
+      },
+      "gmdcsa24-s4-fall-01": {
+        "dataset_label": "Fall",
+        "duration_seconds": 4.6575,
+        "frames": 139,
+        "confirmed_timestamps_seconds": [
+          2.211475
+        ],
+        "annotated_onset_seconds": 1.8
+      },
+      "gmdcsa24-s4-fall-02": {
+        "dataset_label": "Fall",
+        "duration_seconds": 2.977367,
+        "frames": 89,
+        "confirmed_timestamps_seconds": [],
+        "annotated_onset_seconds": 1.5
+      },
+      "gmdcsa24-s4-fall-03": {
+        "dataset_label": "Fall",
+        "duration_seconds": 6.705533,
+        "frames": 200,
+        "confirmed_timestamps_seconds": [],
+        "annotated_onset_seconds": 1.7
+      },
+      "gmdcsa24-s4-fall-04": {
+        "dataset_label": "Fall",
+        "duration_seconds": 4.721567,
+        "frames": 141,
+        "confirmed_timestamps_seconds": [],
+        "annotated_onset_seconds": 1.2
+      },
+      "gmdcsa24-s4-fall-05": {
+        "dataset_label": "Fall",
+        "duration_seconds": 7.409633,
+        "frames": 221,
+        "confirmed_timestamps_seconds": [],
+        "annotated_onset_seconds": 2.7
+      },
+      "gmdcsa24-s4-fall-06": {
+        "dataset_label": "Fall",
+        "duration_seconds": 6.129633,
+        "frames": 183,
+        "confirmed_timestamps_seconds": [],
+        "annotated_onset_seconds": 1.1
+      },
+      "gmdcsa24-s4-fall-07": {
+        "dataset_label": "Fall",
+        "duration_seconds": 6.305033,
+        "frames": 188,
+        "confirmed_timestamps_seconds": [],
+        "annotated_onset_seconds": 2.4
+      },
+      "gmdcsa24-s4-fall-08": {
+        "dataset_label": "Fall",
+        "duration_seconds": 6.257533,
+        "frames": 187,
+        "confirmed_timestamps_seconds": [],
+        "annotated_onset_seconds": 2.3
+      },
+      "gmdcsa24-s4-fall-09": {
+        "dataset_label": "Fall",
+        "duration_seconds": 6.065733,
+        "frames": 181,
+        "confirmed_timestamps_seconds": [],
+        "annotated_onset_seconds": 2.3
+      },
+      "gmdcsa24-s4-fall-10": {
+        "dataset_label": "Fall",
+        "duration_seconds": 5.057567,
+        "frames": 151,
+        "confirmed_timestamps_seconds": [],
+        "annotated_onset_seconds": 2.2
+      },
+      "gmdcsa24-s4-fall-11": {
+        "dataset_label": "Fall",
+        "duration_seconds": 4.561467,
+        "frames": 136,
+        "confirmed_timestamps_seconds": [],
+        "annotated_onset_seconds": 1.2
+      },
+      "gmdcsa24-s4-fall-12": {
+        "dataset_label": "Fall",
+        "duration_seconds": 4.625333,
+        "frames": 138,
+        "confirmed_timestamps_seconds": [],
+        "annotated_onset_seconds": 1.5
+      },
+      "gmdcsa24-s4-fall-13": {
+        "dataset_label": "Fall",
+        "duration_seconds": 4.993367,
+        "frames": 149,
+        "confirmed_timestamps_seconds": [],
+        "annotated_onset_seconds": 0.3
+      },
+      "gmdcsa24-s4-fall-14": {
+        "dataset_label": "Fall",
+        "duration_seconds": 5.249567,
+        "frames": 157,
+        "confirmed_timestamps_seconds": [],
+        "annotated_onset_seconds": 0.8
+      },
+      "gmdcsa24-s4-fall-15": {
+        "dataset_label": "Fall",
+        "duration_seconds": 4.849467,
+        "frames": 145,
+        "confirmed_timestamps_seconds": [
+          2.408011
+        ],
+        "annotated_onset_seconds": null
+      },
+      "gmdcsa24-s4-fall-16": {
+        "dataset_label": "Fall",
+        "duration_seconds": 7.105633,
+        "frames": 212,
+        "confirmed_timestamps_seconds": [],
+        "annotated_onset_seconds": 3.2
+      },
+      "gmdcsa24-s4-fall-17": {
+        "dataset_label": "Fall",
+        "duration_seconds": 6.929433,
+        "frames": 207,
+        "confirmed_timestamps_seconds": [],
+        "annotated_onset_seconds": 2.8
+      }
+    }
+  }
+}

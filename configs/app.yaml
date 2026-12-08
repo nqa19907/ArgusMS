@@ -1,0 +1,15 @@
+camera_id: living_room
+camera_source: rtsp
+rtsp_url: ""
+rtsp_transport: tcp
+open_timeout_ms: 5000
+read_timeout_ms: 3000
+reconnect_seconds: [1, 2, 4, 8, 15]
+stale_frame_seconds: 3
+capture_queue_size: 1
+preview_fps: 30
+sqlite_path: runtime/fallguard.db
+app_env: development
+event_ttl_seconds: 60
+max_events_retained: 100
+event_retention_days: 7
