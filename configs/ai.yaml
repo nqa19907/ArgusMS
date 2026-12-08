@@ -8,7 +8,7 @@ mode: pretrained
 
 pose_weights: models/yolo11n-pose.pt
 # SHA-256 of yolo11n-pose.pt from ultralytics/assets v8.3.0.
-pose_weights_sha256: 869e83fcdffdc7371fa4e34cd8e51c838cc729571d1635e5141e3075e9319dc0
+pose_weights_sha256: 24f32f5d635700d55f7cde4adcd8c44e23182173a186faba4f5ea7c366fdc3ac
 device: cpu
 image_size: 480
 tracker: bytetrack.yaml
