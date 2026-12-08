@@ -82,7 +82,7 @@ void main() {
           jsonEncode({
             'schema_version': 1,
             'event_id': event['event_id'],
-            'acknowledged': true,
+            'ack_at': '2026-12-07T12:00:00Z',
           }),
           200,
           headers: {'content-type': 'application/json; charset=utf-8'},
@@ -93,6 +93,22 @@ void main() {
     expect(page.nextCursor, 13);
     await api.acknowledge(session, page.events.single.eventId);
     api.close();
+  });
+  test('ack rejects a timestamp without a timezone', () async {
+    final api = ApiClient(
+      client: MockClient(
+        (_) async => http.Response(
+          jsonEncode({
+            'schema_version': 1,
+            'event_id': 'evt-1',
+            'ack_at': '2026-12-07T12:00:00',
+          }),
+          200,
+        ),
+      ),
+    );
+    addTearDown(api.close);
+    await expectLater(api.acknowledge(session, 'evt-1'), throwsFormatException);
   });
   test('optional event fields may be absent/null; wrong types/timezone/schema rejected', () {
     final raw = eventFixture();

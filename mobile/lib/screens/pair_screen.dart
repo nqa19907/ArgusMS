@@ -38,10 +38,7 @@ class _PairScreenState extends State<PairScreen> {
                   style: Theme.of(context).textTheme.headlineSmall,
                 ),
                 const SizedBox(height: 12),
-                const Text(
-                  'Nhờ SV2 tạo link ghép dùng một lần (120 giây), rồi dán vào bên dưới. '
-                  'Không cần tài khoản người dùng. Chỉ ghép backend bạn tin cậy.',
-                ),
+                const Text('Dán link ghép do người quản lý hệ thống cung cấp.'),
                 const SizedBox(height: 24),
                 TextField(
                   controller: _link,
@@ -50,7 +47,7 @@ class _PairScreenState extends State<PairScreen> {
                   enableSuggestions: false,
                   decoration: InputDecoration(
                     labelText: 'Link ghép thiết bị',
-                    hintText: 'fallguard://pair?server=…&code=…&installation=…',
+                    hintText: 'Dán link ghép tại đây',
                     border: const OutlineInputBorder(),
                     suffixIcon: IconButton(
                       onPressed: () => setState(() => _showLink = !_showLink),
@@ -68,12 +65,6 @@ class _PairScreenState extends State<PairScreen> {
                   icon: const Icon(Icons.link),
                   label: const Text('Ghép thiết bị'),
                 ),
-                OutlinedButton(
-                  onPressed: app.busy
-                      ? null
-                      : () => app.checkHealth(_link.text),
-                  child: const Text('Kiểm tra backend (không dùng mã ghép)'),
-                ),
                 if (app.busy)
                   const Padding(
                     padding: EdgeInsets.all(12),
@@ -90,9 +81,26 @@ class _PairScreenState extends State<PairScreen> {
                     Theme.of(context).colorScheme.secondaryContainer,
                   ),
                 const SizedBox(height: 20),
-                const Text(
-                  'Máy ảo và backend cùng Mac: dùng 10.0.2.2. '
-                  'Backend trên máy SV2: dùng IP LAN của máy SV2. Địa chỉ phải được đặt trong link ghép.',
+                ExpansionTile(
+                  tilePadding: EdgeInsets.zero,
+                  childrenPadding: const EdgeInsets.only(bottom: 8),
+                  expandedCrossAxisAlignment: CrossAxisAlignment.start,
+                  title: const Text('Trợ giúp kết nối'),
+                  children: [
+                    const Text('Nếu link hết hạn, hãy yêu cầu một link mới.'),
+                    const SizedBox(height: 8),
+                    const Text(
+                      'Nếu máy chủ chạy trên cùng Mac với máy ảo Android, dùng địa chỉ 10.0.2.2 trong link ghép. '
+                      'Nếu chạy trên máy khác, dùng IP LAN của máy đó.',
+                    ),
+                    const SizedBox(height: 8),
+                    OutlinedButton(
+                      onPressed: app.busy
+                          ? null
+                          : () => app.checkHealth(_link.text),
+                      child: const Text('Kiểm tra kết nối máy chủ'),
+                    ),
+                  ],
                 ),
                 const SizedBox(height: 16),
                 TextButton(

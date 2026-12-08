@@ -29,6 +29,12 @@ class _CameraScreenState extends State<CameraScreen> {
     final session = app.pairing;
     final status = app.status;
     final cameraState = status?.cameraState;
+    final canPreview =
+        !app.isDemo &&
+        app.backendOnline &&
+        !app.cameraBusy &&
+        !app.cameraPending &&
+        (cameraState == 'CONNECTED' || cameraState == 'RECONNECTING');
     final connectionStatus = !app.isDemo && !app.backendOnline
         ? app.statusCheckFailed
               ? 'Chưa kết nối được với hệ thống'
@@ -47,49 +53,56 @@ class _CameraScreenState extends State<CameraScreen> {
                 padding: EdgeInsets.only(top: 8),
                 child: Text('Chế độ mẫu không có hình camera.'),
               )
-            else if (session != null) ...[
+            else if (session != null && canPreview) ...[
               SwitchListTile(
                 contentPadding: EdgeInsets.zero,
                 title: const Text('Mở khung xem'),
                 value: _showPreview,
                 onChanged: (value) => setState(() => _showPreview = value),
               ),
-              SegmentedButton<Orientation>(
-                segments: const [
-                  ButtonSegment(
-                    value: Orientation.landscape,
-                    label: Text('Ngang'),
-                  ),
-                  ButtonSegment(
-                    value: Orientation.portrait,
-                    label: Text('Dọc'),
-                  ),
-                ],
-                selected: {_previewOrientation},
-                onSelectionChanged: (selection) =>
-                    setState(() => _previewOrientation = selection.single),
-              ),
+              if (_showPreview)
+                SegmentedButton<Orientation>(
+                  segments: const [
+                    ButtonSegment(
+                      value: Orientation.landscape,
+                      label: Text('Ngang'),
+                    ),
+                    ButtonSegment(
+                      value: Orientation.portrait,
+                      label: Text('Dọc'),
+                    ),
+                  ],
+                  selected: {_previewOrientation},
+                  onSelectionChanged: (selection) =>
+                      setState(() => _previewOrientation = selection.single),
+                ),
             ],
           ],
         ),
-        if (!app.isDemo && session != null)
-          CameraView(
-            key: ValueKey('camera-${app.cameraRevision}-${session.deviceId}'),
-            session: session,
-            orientation: _previewOrientation,
-            active:
-                widget.visible &&
-                _showPreview &&
-                app.foreground &&
-                app.backendOnline &&
-                !app.cameraBusy &&
-                !app.cameraPending &&
-                (cameraState == 'CONNECTED' || cameraState == 'RECONNECTING'),
-            backendFrameAgeMs: status?.lastFrameAgeMs,
-            statusReceivedAt: app.statusReceivedAt,
-            onUnauthorized: app.previewUnauthorized,
+        if (session != null && canPreview && _showPreview)
+          Center(
+            key: const ValueKey('camera-preview'),
+            child: ConstrainedBox(
+              constraints: BoxConstraints(
+                maxWidth: _previewOrientation == Orientation.portrait
+                    ? 216
+                    : double.infinity,
+              ),
+              child: CameraView(
+                key: ValueKey(
+                  'camera-${app.cameraRevision}-${session.deviceId}',
+                ),
+                session: session,
+                orientation: _previewOrientation,
+                active: widget.visible && app.foreground,
+                backendFrameAgeMs: status?.lastFrameAgeMs,
+                statusReceivedAt: app.statusReceivedAt,
+                onUnauthorized: app.previewUnauthorized,
+              ),
+            ),
           ),
         MonitorSection(
+          key: const ValueKey('camera-configuration'),
           icon: Icons.tune,
           title: 'Cấu hình camera',
           children: [
