@@ -6,7 +6,7 @@ ArgusMS hướng tới hệ thống giám sát và phát hiện ngã qua camera 
 
 ## Trạng thái hiện tại
 
-- **SV1 · AI** — Có YOLO pose, trích đặc trưng theo thời gian, bộ chấm điểm theo luật và máy trạng thái xác nhận ngã. Repo có manifest, nhãn và split. Lần đánh giá offline trên 16 clip thuộc tập test phát hiện 3/9 sự kiện ngã, bỏ sót 6 và ghi nhận 0 cảnh báo sai. Lần đo dùng `cooldown_seconds: 60`, còn cấu hình hiện tại đặt `10`. [Kết quả validation](evaluation/validation.json) · [Kết quả test](evaluation/final.json)
+- **SV1 · AI** — Có YOLO pose, trích đặc trưng theo thời gian, bộ chấm điểm theo luật và máy trạng thái xác nhận ngã. Repo có manifest, nhãn và split. Lần đánh giá offline ngày 08/12/2026 dùng cùng cấu hình cho hai tập. Validation phát hiện 9/14 sự kiện ngã trên 28 clip và ghi nhận 0 cảnh báo sai. Test phát hiện 5/26 sự kiện ngã trên 53 clip, bỏ sót 21 và ghi nhận 1 cảnh báo sai. [Kết quả validation](evaluation/validation.json) · [Kết quả test](evaluation/final.json)
 - **SV2 · Backend** — Có FastAPI, đọc RTSP, ghép thiết bị, status, WebSocket, preview camera và lưu sự kiện vào SQLite. Backend đã đọc được webcam laptop Windows và trả ảnh xem trước qua API. Sự kiện được chuyển sang Firebase Cloud Messaging (FCM) qua outbox.
 - **SV3 · Android** — APK debug `1.3.0+4` đã được cài và mở trên máy ảo Android. App có chế độ demo dữ liệu mẫu, ghép thiết bị, xem camera và trạng thái, nhận cảnh báo, tắt âm và xác nhận đã xem. Luồng ghép và WebSocket đã được thử với backend kiểm thử. Push FCM thật và luồng RTSP → AI → Android còn cần nghiệm thu. [Bàn giao SV3 tuần 4](mobile/WEEK4.md)
 

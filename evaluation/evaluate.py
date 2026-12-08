@@ -28,14 +28,25 @@ MATCHING_GRACE_SECONDS = 5
 
 
 def evaluate_windows(rows):
-    """Count labeled ready track-windows. Unknown time is excluded."""
+    """Score valid pose windows with known fall or negative labels."""
     counts = dict(tp=0, fp=0, fn=0, tn=0)
     for label, predicted in rows:
         if label == "fall":
             counts["tp" if predicted else "fn"] += 1
         elif label in NEGATIVE:
             counts["fp" if predicted else "tn"] += 1
-    return {**counts, **rates(**{key: counts[key] for key in ("tp", "fp", "fn")})}
+    tp, fp, fn, tn = (counts[key] for key in ("tp", "fp", "fn", "tn"))
+    total = tp + fp + fn + tn
+    metrics = rates(tp, fp, fn)
+    specificity = tn / (tn + fp) if tn + fp else None
+    recall = metrics["recall"]
+    return {
+        **counts, **metrics,
+        "accuracy": (tp + tn) / total if total else None,
+        "specificity": specificity,
+        "balanced_accuracy": (recall + specificity) / 2
+        if recall is not None and specificity is not None else None,
+    }
 
 
 def rates(tp, fp, fn):
