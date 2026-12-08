@@ -3,6 +3,7 @@ import 'package:material_ui/material_ui.dart';
 import '../app_controller.dart';
 import 'camera_screen.dart';
 import 'history_screen.dart';
+import 'notifications_screen.dart';
 import 'overview_screen.dart';
 import 'settings_screen.dart';
 
@@ -28,6 +29,7 @@ class HomeScreen extends StatefulWidget {
 
 class _HomeScreenState extends State<HomeScreen> {
   _Tab _tab = _Tab.overview;
+  bool _notificationsOpen = false;
 
   void _select(_Tab tab) {
     if (_tab == tab) return;
@@ -35,19 +37,42 @@ class _HomeScreenState extends State<HomeScreen> {
     setState(() => _tab = tab);
   }
 
+  void _openNotifications() => setState(() => _notificationsOpen = true);
+
+  void _closeNotifications() => setState(() => _notificationsOpen = false);
+
   @override
   Widget build(BuildContext context) {
     final app = widget.controller;
     final alertOpen = app.showAlert;
-    final canRefresh = _tab == _Tab.overview || _tab == _Tab.camera;
+    final canRefresh =
+        !_notificationsOpen && (_tab == _Tab.overview || _tab == _Tab.camera);
     return PopScope(
-      canPop: alertOpen || _tab == _Tab.overview,
+      canPop: alertOpen || (!_notificationsOpen && _tab == _Tab.overview),
       onPopInvokedWithResult: (didPop, _) {
-        if (!didPop && !alertOpen) _select(_Tab.overview);
+        if (didPop || alertOpen) return;
+        if (_notificationsOpen) {
+          _closeNotifications();
+        } else {
+          _select(_Tab.overview);
+        }
       },
       child: Scaffold(
         appBar: AppBar(
-          title: Text(_tab == _Tab.overview ? 'ArgusMS' : _tab.label),
+          leading: _notificationsOpen
+              ? IconButton(
+                  tooltip: 'Quay lại',
+                  onPressed: _closeNotifications,
+                  icon: const BackButtonIcon(),
+                )
+              : null,
+          title: Text(
+            _notificationsOpen
+                ? 'Thông báo'
+                : _tab == _Tab.overview
+                ? 'ArgusMS'
+                : _tab.label,
+          ),
           actions: [
             if (canRefresh)
               IconButton(
@@ -58,39 +83,46 @@ class _HomeScreenState extends State<HomeScreen> {
           ],
         ),
         body: SafeArea(
-          bottom: false,
+          bottom: _notificationsOpen,
           child: IndexedStack(
-            index: _tab.index,
+            index: _notificationsOpen ? _Tab.values.length : _tab.index,
             children: [
               OverviewScreen(
                 controller: app,
                 openCamera: () => _select(_Tab.camera),
                 openHistory: () => _select(_Tab.history),
-                openSettings: () => _select(_Tab.settings),
+                openNotifications: _openNotifications,
               ),
               CameraScreen(
                 controller: app,
-                visible: !alertOpen && _tab == _Tab.camera,
+                visible:
+                    !alertOpen && !_notificationsOpen && _tab == _Tab.camera,
               ),
               HistoryScreen(controller: app),
-              SettingsScreen(controller: app),
+              SettingsScreen(
+                controller: app,
+                openNotifications: _openNotifications,
+              ),
+              NotificationsScreen(controller: app),
             ],
           ),
         ),
-        bottomNavigationBar: NavigationBar(
-          height: 68,
-          selectedIndex: _tab.index,
-          onDestinationSelected: (index) => _select(_Tab.values[index]),
-          destinations: [
-            for (final tab in _Tab.values)
-              NavigationDestination(
-                key: ValueKey('tab-${tab.name}'),
-                icon: Icon(tab.icon),
-                selectedIcon: Icon(tab.selectedIcon),
-                label: tab.label,
+        bottomNavigationBar: _notificationsOpen
+            ? null
+            : NavigationBar(
+                height: 68,
+                selectedIndex: _tab.index,
+                onDestinationSelected: (index) => _select(_Tab.values[index]),
+                destinations: [
+                  for (final tab in _Tab.values)
+                    NavigationDestination(
+                      key: ValueKey('tab-${tab.name}'),
+                      icon: Icon(tab.icon),
+                      selectedIcon: Icon(tab.selectedIcon),
+                      label: tab.label,
+                    ),
+                ],
               ),
-          ],
-        ),
       ),
     );
   }

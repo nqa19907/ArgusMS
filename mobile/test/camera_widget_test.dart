@@ -1,6 +1,7 @@
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:mobile/app_controller.dart';
+import 'package:mobile/fixtures.dart';
 import 'package:mobile/models.dart';
 import 'package:mobile/screens/camera_screen.dart';
 import 'package:mobile/services/camera_preview.dart';
@@ -82,15 +83,19 @@ void main() {
     tester.view.physicalSize = const Size(360, 800);
     addTearDown(tester.view.resetDevicePixelRatio);
     addTearDown(tester.view.resetPhysicalSize);
-    final app = AppController(
-      store: MemoryStore(),
-      ws: FakeWs(),
-      notifications: FakeNotifications(),
-    )..pairing = savedSession;
+    final app =
+        AppController(
+            store: MemoryStore(),
+            ws: FakeWs(),
+            notifications: FakeNotifications(),
+          )
+          ..pairing = savedSession
+          ..backendOnline = true
+          ..status = SystemStatus.fromJson(statusFixture(camera: 'CONNECTED'));
     addTearDown(app.dispose);
     await tester.pumpWidget(
       MaterialApp(
-        home: Scaffold(body: CameraScreen(controller: app, visible: true)),
+        home: Scaffold(body: CameraScreen(controller: app, visible: false)),
       ),
     );
     final preview = find.byType(CameraView);
@@ -103,20 +108,36 @@ void main() {
     final initialState = tester.state(preview);
     await tester.tap(find.text('Dọc'));
     await tester.pumpAndSettle();
-    expect(tester.getSize(frame).width, 328);
+    expect(tester.getSize(frame).width, 216);
     expect(tester.getSize(frame).aspectRatio, closeTo(9 / 16, 0.001));
     expect(tester.state(preview), same(initialState));
 
     final toggle = find.byType(SwitchListTile);
     await tester.tap(toggle);
     await tester.pumpAndSettle();
+    expect(preview, findsNothing);
+    expect(find.text('Dọc'), findsNothing);
     await tester.tap(toggle);
     await tester.pumpAndSettle();
     expect(tester.getSize(frame).aspectRatio, closeTo(9 / 16, 0.001));
-    await tester.scrollUntilVisible(find.text('Cấu hình camera'), 150);
+    await tester.scrollUntilVisible(
+      find.text('Cấu hình camera'),
+      150,
+      scrollable: find.byType(Scrollable).first,
+    );
     await tester.ensureVisible(find.text('Ngang'));
     await tester.tap(find.text('Ngang'));
     await tester.pumpAndSettle();
     expect(tester.getSize(frame), const Size(328, 184.5));
+    app.backendOnline = false;
+    app.statusCheckFailed = true;
+    await tester.pumpWidget(
+      MaterialApp(
+        home: Scaffold(body: CameraScreen(controller: app, visible: false)),
+      ),
+    );
+    expect(preview, findsNothing);
+    await tester.ensureVisible(find.text('Cấu hình camera'));
+    expect(find.text('Cấu hình camera').hitTestable(), findsOneWidget);
   });
 }

@@ -12,7 +12,11 @@ class MonitorPage extends StatelessWidget {
         padding: const EdgeInsets.fromLTRB(16, 12, 16, 24),
         children: [
           for (final child in children)
-            Padding(padding: const EdgeInsets.only(bottom: 12), child: child),
+            Padding(
+              key: child.key,
+              padding: const EdgeInsets.only(bottom: 12),
+              child: child,
+            ),
         ],
       ),
     ),
@@ -36,12 +40,6 @@ class MonitorSection extends StatelessWidget {
     final theme = Theme.of(context);
     return Card(
       margin: EdgeInsets.zero,
-      elevation: 0,
-      color: theme.colorScheme.surfaceContainerLow,
-      shape: RoundedRectangleBorder(
-        side: BorderSide(color: theme.colorScheme.outlineVariant),
-        borderRadius: BorderRadius.circular(20),
-      ),
       child: Padding(
         padding: const EdgeInsets.all(16),
         child: Column(

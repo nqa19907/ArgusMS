@@ -252,7 +252,9 @@ class ApiClient {
       secret: session.deviceSecret,
     );
     checkSchema(json);
-    if (json['event_id'] != eventId || json['acknowledged'] != true) {
+    final rawAckAt = json['ack_at'];
+    final ackAt = rawAckAt is String ? DateTime.tryParse(rawAckAt) : null;
+    if (json['event_id'] != eventId || ackAt == null || !ackAt.isUtc) {
       throw const FormatException('Backend chưa xác nhận đã xem đúng event.');
     }
   }

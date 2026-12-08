@@ -43,11 +43,9 @@ Future<void> _show(
   await tester.pumpWidget(ArgusApp(controller: app, initialize: false));
   await tester.tap(find.byKey(const ValueKey('tab-settings')));
   await tester.pumpAndSettle();
-  await tester.scrollUntilVisible(
-    target,
-    250,
-    scrollable: find.byType(Scrollable).first,
-  );
+  await tester.tap(find.widgetWithText(ListTile, 'Thông báo'));
+  await tester.pumpAndSettle();
+  await tester.ensureVisible(target);
   await tester.pumpAndSettle();
 }
 

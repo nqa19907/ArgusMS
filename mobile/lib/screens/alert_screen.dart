@@ -2,6 +2,8 @@ import 'package:material_ui/material_ui.dart';
 
 import '../app_controller.dart';
 import '../services/alert_coordinator.dart';
+import '../widgets/alert_status.dart';
+import '../widgets/monitor_page.dart';
 
 class AlertScreen extends StatelessWidget {
   const AlertScreen({super.key, required this.controller});
@@ -10,6 +12,8 @@ class AlertScreen extends StatelessWidget {
   Widget build(BuildContext context) {
     final entry = controller.alerts.selected!;
     final event = entry.event;
+    final colors = Theme.of(context).colorScheme;
+    final sample = event.isTest || event.isMock;
     return PopScope(
       canPop: false,
       onPopInvokedWithResult: (didPop, result) {
@@ -17,7 +21,9 @@ class AlertScreen extends StatelessWidget {
       },
       child: Scaffold(
         appBar: AppBar(
-          title: Text(event.isTest ? 'THÔNG BÁO THỬ' : 'Sự kiện nghi ngã'),
+          title: Text(
+            event.isTest ? 'THÔNG BÁO THỬ' : AlertKind.of(event).label,
+          ),
           leading: IconButton(
             onPressed: controller.closeAlert,
             tooltip: 'Quay lại',
@@ -32,11 +38,11 @@ class AlertScreen extends StatelessWidget {
                 padding: const EdgeInsets.all(24),
                 children: [
                   Icon(
-                    event.isTest || event.isMock
+                    sample
                         ? Icons.science_outlined
                         : Icons.warning_amber_rounded,
                     size: 64,
-                    color: Theme.of(context).colorScheme.primary,
+                    color: sample ? colors.primary : colors.error,
                   ),
                   const SizedBox(height: 16),
                   Text(
@@ -52,49 +58,69 @@ class AlertScreen extends StatelessWidget {
                     ),
                   const SizedBox(height: 20),
                   Text('Camera: ${event.cameraId}'),
-                  Text('Thời điểm xác nhận: ${event.confirmedAt.toLocal()}'),
+                  Text(
+                    'Thời điểm xác nhận: ${monitorDateTime(context, event.confirmedAt)}',
+                  ),
                   if (event.occurredAt != null)
-                    Text('Thời điểm bắt đầu: ${event.occurredAt!.toLocal()}'),
-                  const SizedBox(height: 24),
-                  OutlinedButton.icon(
-                    onPressed: entry.silenced ? null : controller.silenceAlert,
-                    icon: const Icon(Icons.volume_off_outlined),
-                    label: const Text('Tắt âm thanh'),
-                  ),
-                  if (entry.silenced)
-                    const Text('Đã tắt âm cho sự kiện này trên điện thoại.'),
-                  const SizedBox(height: 12),
-                  FilledButton.icon(
-                    onPressed: entry.ackState == AckState.sending
-                        ? null
-                        : controller.acknowledgeAlert,
-                    icon: const Icon(Icons.done),
-                    label: Text(
-                      entry.ackState == AckState.sending
-                          ? 'Đang gửi xác nhận…'
-                          : entry.ackState == AckState.pending
-                          ? 'Gửi lại xác nhận đã xem'
-                          : 'Đã xem',
+                    Text(
+                      'Thời điểm bắt đầu: ${monitorDateTime(context, event.occurredAt!)}',
                     ),
-                  ),
-                  const SizedBox(height: 8),
-                  Text(switch (entry.ackState) {
-                    AckState.none =>
-                      'Bấm Đã xem để xác nhận bạn đã đọc cảnh báo.',
-                    AckState.sending =>
-                      'Đã xem trên app; đang chờ backend xác nhận.',
-                    AckState.confirmed =>
-                      'Backend đã xác nhận bạn đã xem sự kiện.',
-                    AckState.pending => 'Đã xem và tắt âm trên app. Chưa gửi được backend; bạn có thể thử lại.',
-                    AckState.localOnly =>
-                      'Demo: đã xem trên app, không gửi backend.',
-                  }),
-                  const SizedBox(height: 16),
-                  TextButton(
-                    onPressed: controller.closeAlert,
-                    child: const Text('Quay lại'),
-                  ),
                 ],
+              ),
+            ),
+          ),
+        ),
+        bottomNavigationBar: Material(
+          color: colors.surface,
+          child: SafeArea(
+            top: false,
+            minimum: const EdgeInsets.fromLTRB(16, 12, 16, 12),
+            child: Center(
+              heightFactor: 1,
+              child: ConstrainedBox(
+                constraints: const BoxConstraints(maxWidth: 632),
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Wrap(
+                      spacing: 12,
+                      runSpacing: 6,
+                      alignment: WrapAlignment.center,
+                      children: [
+                        OutlinedButton.icon(
+                          onPressed: entry.silenced || entry.acknowledged
+                              ? null
+                              : controller.silenceAlert,
+                          icon: const Icon(Icons.volume_off_outlined),
+                          label: Text(
+                            entry.silenced ? 'Đã tắt âm' : 'Tắt âm thanh',
+                          ),
+                        ),
+                        FilledButton.icon(
+                          onPressed: switch (entry.ackState) {
+                            AckState.none ||
+                            AckState.pending => controller.acknowledgeAlert,
+                            _ => null,
+                          },
+                          icon: const Icon(Icons.done),
+                          label: Text(switch (entry.ackState) {
+                            AckState.pending => 'Gửi lại xác nhận',
+                            AckState.sending => 'Đang xác nhận…',
+                            _ => 'Đã xem',
+                          }),
+                        ),
+                      ],
+                    ),
+                    const SizedBox(height: 6),
+                    Semantics(
+                      liveRegion: true,
+                      child: Text(
+                        alertStatusLabel(entry.ackState),
+                        textAlign: TextAlign.center,
+                      ),
+                    ),
+                  ],
+                ),
               ),
             ),
           ),

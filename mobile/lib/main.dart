@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:material_ui/material_ui.dart';
 
 import 'app_controller.dart';
+import 'app_theme.dart';
 import 'screens/home_screen.dart';
 import 'screens/alert_screen.dart';
 import 'screens/pair_screen.dart';
@@ -47,10 +48,7 @@ class _ArgusAppState extends State<ArgusApp> with WidgetsBindingObserver {
   Widget build(BuildContext context) => MaterialApp(
     title: 'ArgusMS',
     debugShowCheckedModeBanner: false,
-    theme: ThemeData(
-      colorScheme: ColorScheme.fromSeed(seedColor: const Color(0xff176858)),
-      useMaterial3: true,
-    ),
+    theme: argusLightTheme,
     home: AnimatedBuilder(
       animation: controller,
       builder: (context, _) {
