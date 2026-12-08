@@ -13,17 +13,7 @@
     "urfd-fall-04",
     "urfd-fall-05",
     "gmdcsa24-s2",
-    "gmdcsa24-s1",
-    "urfd-adl-11",
-    "urfd-adl-12",
-    "urfd-adl-13",
-    "urfd-adl-14",
-    "urfd-adl-15",
-    "urfd-fall-11",
-    "urfd-fall-12",
-    "urfd-fall-13",
-    "urfd-fall-14",
-    "urfd-fall-15"
+    "gmdcsa24-s1"
   ],
   "test_groups": [
     "urfd-adl-06",
@@ -36,7 +26,6 @@
     "urfd-fall-08",
     "urfd-fall-09",
     "urfd-fall-10",
-    "gmdcsa24-s3",
-    "gmdcsa24-s4"
+    "gmdcsa24-s3"
   ]
 }

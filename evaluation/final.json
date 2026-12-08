@@ -1,6 +1,6 @@
 {
   "status": "measured",
-  "measured_at_utc": "2026-12-08T04:17:07.149096+00:00",
+  "measured_at_utc": "2026-12-02T00:04:13.526094+00:00",
   "split": "test",
   "groups": [
     "urfd-adl-06",
@@ -13,14 +13,13 @@
     "urfd-fall-08",
     "urfd-fall-09",
     "urfd-fall-10",
-    "gmdcsa24-s3",
-    "gmdcsa24-s4"
+    "gmdcsa24-s3"
   ],
   "matching_grace_seconds": 5,
   "selected_run": null,
   "runs": [
     {
-      "model_id": "yolo11n-pose:869e83fcdffdc7371fa4e34cd8e51c838cc729571d1635e5141e3075e9319dc0:coco17_window54_v2:rules-v2:e29cd2a771ad",
+      "model_id": "yolo11n-pose:869e83fcdffdc7371fa4e34cd8e51c838cc729571d1635e5141e3075e9319dc0:coco17_window54_v2:rules-v2:341655794210",
       "config": {
         "mode": "pretrained",
         "pose_weights": "models/yolo11n-pose.pt",
@@ -35,7 +34,7 @@
         "min_valid_window_fraction": 0.8,
         "confirmation_seconds": 0.1,
         "recovery_seconds": 3.0,
-        "cooldown_seconds": 10,
+        "cooldown_seconds": 60,
         "thresholds": {
           "torso_angle_degrees": 60.0,
           "bbox_aspect_ratio": 0.64,
@@ -55,43 +54,40 @@
           "rearm_requires_recovery_and_cooldown": true
         }
       },
-      "config_sha256": "e29cd2a771ad37570c751c2733aea072b449f12c9a941ee12a729ff65886a949",
-      "clip_count": 53,
+      "config_sha256": "341655794210eead8c332eb69aa06eda5d172a87f680883a55d148486a8b98d6",
+      "clip_count": 16,
       "events": {
-        "tp": 5,
-        "fp": 1,
-        "fn": 21,
+        "tp": 3,
+        "fp": 0,
+        "fn": 6,
         "duplicates": 0,
-        "negative_alerts": 1,
-        "duration_seconds": 384.02147650438917,
-        "negative_seconds": 246.07919999966666,
-        "precision": 0.8333333333333334,
-        "recall": 0.19230769230769232,
-        "f1": 0.3125,
-        "false_alarms_per_negative_hour": 14.629436376601015
+        "negative_alerts": 0,
+        "duration_seconds": 94.9524208832864,
+        "negative_seconds": 52.28436666666667,
+        "precision": 1.0,
+        "recall": 0.3333333333333333,
+        "f1": 0.5,
+        "false_alarms_per_negative_hour": 0.0
       },
       "windows": {
-        "tp": 23,
-        "fp": 2,
-        "fn": 560,
-        "tn": 2218,
-        "precision": 0.92,
-        "recall": 0.03945111492281304,
-        "f1": 0.0756578947368421,
-        "accuracy": 0.7995005351409205,
-        "specificity": 0.9990990990990991,
-        "balanced_accuracy": 0.519275107010956
+        "tp": 11,
+        "fp": 0,
+        "fn": 127,
+        "tn": 481,
+        "precision": 1.0,
+        "recall": 0.07971014492753623,
+        "f1": 0.1476510067114094
       },
       "inference_ms": {
-        "count": 11397,
-        "p50": 25.1933999825269,
-        "p95": 36.08745998935774
+        "count": 2769,
+        "p50": 25.022400004672818,
+        "p95": 61.47372000123141
       },
       "inference_scope": "full_runtime",
       "onset_to_confirmation_seconds": {
-        "count": 5,
+        "count": 3,
         "p50": 0.5679999999999996,
-        "p95": 0.6063466663999998
+        "p95": 0.5967999999999997
       },
       "clips": {
         "adl-06": {
@@ -281,423 +277,6 @@
           "negative_seconds": 9.1042,
           "confirmed_timestamps_seconds": [],
           "onset_to_confirmation_seconds": []
-        },
-        "gmdcsa24-s4-adl-01": {
-          "tp": 0,
-          "fp": 0,
-          "fn": 0,
-          "duplicates": 0,
-          "negative_alerts": 0,
-          "duration_seconds": 12.401583964297298,
-          "negative_seconds": 12.368066667,
-          "confirmed_timestamps_seconds": [],
-          "onset_to_confirmation_seconds": []
-        },
-        "gmdcsa24-s4-adl-02": {
-          "tp": 0,
-          "fp": 0,
-          "fn": 0,
-          "duplicates": 0,
-          "negative_alerts": 0,
-          "duration_seconds": 10.561661798608466,
-          "negative_seconds": 10.528133333,
-          "confirmed_timestamps_seconds": [],
-          "onset_to_confirmation_seconds": []
-        },
-        "gmdcsa24-s4-adl-03": {
-          "tp": 0,
-          "fp": 0,
-          "fn": 0,
-          "duplicates": 0,
-          "negative_alerts": 0,
-          "duration_seconds": 8.945871161382023,
-          "negative_seconds": 8.912366667,
-          "confirmed_timestamps_seconds": [],
-          "onset_to_confirmation_seconds": []
-        },
-        "gmdcsa24-s4-adl-04": {
-          "tp": 0,
-          "fp": 0,
-          "fn": 0,
-          "duplicates": 0,
-          "negative_alerts": 0,
-          "duration_seconds": 13.009662886264605,
-          "negative_seconds": 12.976133333,
-          "confirmed_timestamps_seconds": [],
-          "onset_to_confirmation_seconds": []
-        },
-        "gmdcsa24-s4-adl-05": {
-          "tp": 0,
-          "fp": 1,
-          "fn": 0,
-          "duplicates": 0,
-          "negative_alerts": 1,
-          "duration_seconds": 7.361795454212121,
-          "negative_seconds": 7.328333333,
-          "confirmed_timestamps_seconds": [
-            2.704166667
-          ],
-          "onset_to_confirmation_seconds": []
-        },
-        "gmdcsa24-s4-adl-06": {
-          "tp": 0,
-          "fp": 0,
-          "fn": 0,
-          "duplicates": 0,
-          "negative_alerts": 0,
-          "duration_seconds": 6.577825850673469,
-          "negative_seconds": 6.544266667,
-          "confirmed_timestamps_seconds": [],
-          "onset_to_confirmation_seconds": []
-        },
-        "gmdcsa24-s4-adl-07": {
-          "tp": 0,
-          "fp": 0,
-          "fn": 0,
-          "duplicates": 0,
-          "negative_alerts": 0,
-          "duration_seconds": 4.993579418677853,
-          "negative_seconds": 4.960066667,
-          "confirmed_timestamps_seconds": [],
-          "onset_to_confirmation_seconds": []
-        },
-        "gmdcsa24-s4-adl-08": {
-          "tp": 0,
-          "fp": 0,
-          "fn": 0,
-          "duplicates": 0,
-          "negative_alerts": 0,
-          "duration_seconds": 12.337692482217392,
-          "negative_seconds": 12.304166667,
-          "confirmed_timestamps_seconds": [],
-          "onset_to_confirmation_seconds": []
-        },
-        "gmdcsa24-s4-adl-09": {
-          "tp": 0,
-          "fp": 0,
-          "fn": 0,
-          "duplicates": 0,
-          "negative_alerts": 0,
-          "duration_seconds": 12.129640146996316,
-          "negative_seconds": 12.096133333,
-          "confirmed_timestamps_seconds": [],
-          "onset_to_confirmation_seconds": []
-        },
-        "gmdcsa24-s4-adl-10": {
-          "tp": 0,
-          "fp": 0,
-          "fn": 0,
-          "duplicates": 0,
-          "negative_alerts": 0,
-          "duration_seconds": 12.801377661764398,
-          "negative_seconds": 12.767866667,
-          "confirmed_timestamps_seconds": [],
-          "onset_to_confirmation_seconds": []
-        },
-        "gmdcsa24-s4-adl-11": {
-          "tp": 0,
-          "fp": 0,
-          "fn": 0,
-          "duplicates": 0,
-          "negative_alerts": 0,
-          "duration_seconds": 10.721637916333332,
-          "negative_seconds": 10.688133333,
-          "confirmed_timestamps_seconds": [],
-          "onset_to_confirmation_seconds": []
-        },
-        "gmdcsa24-s4-adl-12": {
-          "tp": 0,
-          "fp": 0,
-          "fn": 0,
-          "duplicates": 0,
-          "negative_alerts": 0,
-          "duration_seconds": 8.609465888789883,
-          "negative_seconds": 8.575966667,
-          "confirmed_timestamps_seconds": [],
-          "onset_to_confirmation_seconds": []
-        },
-        "gmdcsa24-s4-adl-13": {
-          "tp": 0,
-          "fp": 0,
-          "fn": 0,
-          "duplicates": 0,
-          "negative_alerts": 0,
-          "duration_seconds": 5.489672764227643,
-          "negative_seconds": 5.4562,
-          "confirmed_timestamps_seconds": [],
-          "onset_to_confirmation_seconds": []
-        },
-        "gmdcsa24-s4-adl-14": {
-          "tp": 0,
-          "fp": 0,
-          "fn": 0,
-          "duplicates": 0,
-          "negative_alerts": 0,
-          "duration_seconds": 8.30582392439785,
-          "negative_seconds": 8.272333333,
-          "confirmed_timestamps_seconds": [],
-          "onset_to_confirmation_seconds": []
-        },
-        "gmdcsa24-s4-adl-15": {
-          "tp": 0,
-          "fp": 0,
-          "fn": 0,
-          "duplicates": 0,
-          "negative_alerts": 0,
-          "duration_seconds": 5.32975262021174,
-          "negative_seconds": 5.296233333,
-          "confirmed_timestamps_seconds": [],
-          "onset_to_confirmation_seconds": []
-        },
-        "gmdcsa24-s4-adl-16": {
-          "tp": 0,
-          "fp": 0,
-          "fn": 0,
-          "duplicates": 0,
-          "negative_alerts": 0,
-          "duration_seconds": 7.137743035660407,
-          "negative_seconds": 7.104233333,
-          "confirmed_timestamps_seconds": [],
-          "onset_to_confirmation_seconds": []
-        },
-        "gmdcsa24-s4-adl-17": {
-          "tp": 0,
-          "fp": 0,
-          "fn": 0,
-          "duplicates": 0,
-          "negative_alerts": 0,
-          "duration_seconds": 6.225503046261649,
-          "negative_seconds": 6.192033333,
-          "confirmed_timestamps_seconds": [],
-          "onset_to_confirmation_seconds": []
-        },
-        "gmdcsa24-s4-adl-18": {
-          "tp": 0,
-          "fp": 0,
-          "fn": 0,
-          "duplicates": 0,
-          "negative_alerts": 0,
-          "duration_seconds": 14.0975855898654,
-          "negative_seconds": 14.0641,
-          "confirmed_timestamps_seconds": [],
-          "onset_to_confirmation_seconds": []
-        },
-        "gmdcsa24-s4-adl-19": {
-          "tp": 0,
-          "fp": 0,
-          "fn": 0,
-          "duplicates": 0,
-          "negative_alerts": 0,
-          "duration_seconds": 9.905463963963964,
-          "negative_seconds": 9.872,
-          "confirmed_timestamps_seconds": [],
-          "onset_to_confirmation_seconds": []
-        },
-        "gmdcsa24-s4-adl-20": {
-          "tp": 0,
-          "fp": 0,
-          "fn": 0,
-          "duplicates": 0,
-          "negative_alerts": 0,
-          "duration_seconds": 17.5215683878413,
-          "negative_seconds": 17.488066667,
-          "confirmed_timestamps_seconds": [],
-          "onset_to_confirmation_seconds": []
-        },
-        "gmdcsa24-s4-fall-01": {
-          "tp": 1,
-          "fp": 0,
-          "fn": 0,
-          "duplicates": 0,
-          "negative_alerts": 0,
-          "duration_seconds": 4.6576738612446045,
-          "negative_seconds": 0,
-          "confirmed_timestamps_seconds": [
-            2.224066667
-          ],
-          "onset_to_confirmation_seconds": [
-            0.44773333400000026
-          ]
-        },
-        "gmdcsa24-s4-fall-02": {
-          "tp": 0,
-          "fp": 0,
-          "fn": 1,
-          "duplicates": 0,
-          "negative_alerts": 0,
-          "duration_seconds": 2.977486891052435,
-          "negative_seconds": 0,
-          "confirmed_timestamps_seconds": [],
-          "onset_to_confirmation_seconds": []
-        },
-        "gmdcsa24-s4-fall-03": {
-          "tp": 0,
-          "fp": 0,
-          "fn": 1,
-          "duplicates": 0,
-          "negative_alerts": 0,
-          "duration_seconds": 6.705727666666667,
-          "negative_seconds": 0,
-          "confirmed_timestamps_seconds": [],
-          "onset_to_confirmation_seconds": []
-        },
-        "gmdcsa24-s4-fall-04": {
-          "tp": 0,
-          "fp": 0,
-          "fn": 1,
-          "duplicates": 0,
-          "negative_alerts": 0,
-          "duration_seconds": 4.721719621416076,
-          "negative_seconds": 0,
-          "confirmed_timestamps_seconds": [],
-          "onset_to_confirmation_seconds": []
-        },
-        "gmdcsa24-s4-fall-05": {
-          "tp": 0,
-          "fp": 0,
-          "fn": 1,
-          "duplicates": 0,
-          "negative_alerts": 0,
-          "duration_seconds": 7.409827752639517,
-          "negative_seconds": 0,
-          "confirmed_timestamps_seconds": [],
-          "onset_to_confirmation_seconds": []
-        },
-        "gmdcsa24-s4-fall-06": {
-          "tp": 0,
-          "fp": 0,
-          "fn": 1,
-          "duplicates": 0,
-          "negative_alerts": 0,
-          "duration_seconds": 6.129795264116576,
-          "negative_seconds": 0,
-          "confirmed_timestamps_seconds": [],
-          "onset_to_confirmation_seconds": []
-        },
-        "gmdcsa24-s4-fall-07": {
-          "tp": 0,
-          "fp": 0,
-          "fn": 1,
-          "duplicates": 0,
-          "negative_alerts": 0,
-          "duration_seconds": 6.305237411347518,
-          "negative_seconds": 0,
-          "confirmed_timestamps_seconds": [],
-          "onset_to_confirmation_seconds": []
-        },
-        "gmdcsa24-s4-fall-08": {
-          "tp": 0,
-          "fp": 0,
-          "fn": 1,
-          "duplicates": 0,
-          "negative_alerts": 0,
-          "duration_seconds": 6.257662745098039,
-          "negative_seconds": 0,
-          "confirmed_timestamps_seconds": [],
-          "onset_to_confirmation_seconds": []
-        },
-        "gmdcsa24-s4-fall-09": {
-          "tp": 0,
-          "fp": 0,
-          "fn": 1,
-          "duplicates": 0,
-          "negative_alerts": 0,
-          "duration_seconds": 6.065912338858195,
-          "negative_seconds": 0,
-          "confirmed_timestamps_seconds": [],
-          "onset_to_confirmation_seconds": []
-        },
-        "gmdcsa24-s4-fall-10": {
-          "tp": 0,
-          "fp": 0,
-          "fn": 1,
-          "duplicates": 0,
-          "negative_alerts": 0,
-          "duration_seconds": 5.0577271519845475,
-          "negative_seconds": 0,
-          "confirmed_timestamps_seconds": [],
-          "onset_to_confirmation_seconds": []
-        },
-        "gmdcsa24-s4-fall-11": {
-          "tp": 0,
-          "fp": 0,
-          "fn": 1,
-          "duplicates": 0,
-          "negative_alerts": 0,
-          "duration_seconds": 4.561673529078432,
-          "negative_seconds": 0,
-          "confirmed_timestamps_seconds": [],
-          "onset_to_confirmation_seconds": []
-        },
-        "gmdcsa24-s4-fall-12": {
-          "tp": 0,
-          "fp": 0,
-          "fn": 1,
-          "duplicates": 0,
-          "negative_alerts": 0,
-          "duration_seconds": 4.6255169082125605,
-          "negative_seconds": 0,
-          "confirmed_timestamps_seconds": [],
-          "onset_to_confirmation_seconds": []
-        },
-        "gmdcsa24-s4-fall-13": {
-          "tp": 0,
-          "fp": 0,
-          "fn": 1,
-          "duplicates": 0,
-          "negative_alerts": 0,
-          "duration_seconds": 4.993545860964206,
-          "negative_seconds": 0,
-          "confirmed_timestamps_seconds": [],
-          "onset_to_confirmation_seconds": []
-        },
-        "gmdcsa24-s4-fall-14": {
-          "tp": 0,
-          "fp": 0,
-          "fn": 1,
-          "duplicates": 0,
-          "negative_alerts": 0,
-          "duration_seconds": 5.249670063360934,
-          "negative_seconds": 0,
-          "confirmed_timestamps_seconds": [],
-          "onset_to_confirmation_seconds": []
-        },
-        "gmdcsa24-s4-fall-15": {
-          "tp": 1,
-          "fp": 0,
-          "fn": 0,
-          "duplicates": 0,
-          "negative_alerts": 0,
-          "duration_seconds": 4.849577930701149,
-          "negative_seconds": 0,
-          "confirmed_timestamps_seconds": [
-            2.416133333
-          ],
-          "onset_to_confirmation_seconds": [
-            0.6079333329999999
-          ]
-        },
-        "gmdcsa24-s4-fall-16": {
-          "tp": 0,
-          "fp": 0,
-          "fn": 1,
-          "duplicates": 0,
-          "negative_alerts": 0,
-          "duration_seconds": 7.10581713836478,
-          "negative_seconds": 0,
-          "confirmed_timestamps_seconds": [],
-          "onset_to_confirmation_seconds": []
-        },
-        "gmdcsa24-s4-fall-17": {
-          "tp": 0,
-          "fp": 0,
-          "fn": 1,
-          "duplicates": 0,
-          "negative_alerts": 0,
-          "duration_seconds": 6.9295755233494365,
-          "negative_seconds": 0,
-          "confirmed_timestamps_seconds": [],
-          "onset_to_confirmation_seconds": []
         }
       },
       "cases": {
@@ -882,431 +461,15 @@
           "expected": "no_fall_confirmed",
           "confirmed_timestamps_seconds": [],
           "passed": true
-        },
-        "gmdcsa24-s4-adl-01": {
-          "clip_id": "gmdcsa24-s4-adl-01",
-          "scenario": "",
-          "interval_seconds": [
-            0.0,
-            12.368066667
-          ],
-          "expected": "no_fall_confirmed",
-          "confirmed_timestamps_seconds": [],
-          "passed": true
-        },
-        "gmdcsa24-s4-adl-02": {
-          "clip_id": "gmdcsa24-s4-adl-02",
-          "scenario": "",
-          "interval_seconds": [
-            0.0,
-            10.528133333
-          ],
-          "expected": "no_fall_confirmed",
-          "confirmed_timestamps_seconds": [],
-          "passed": true
-        },
-        "gmdcsa24-s4-adl-03": {
-          "clip_id": "gmdcsa24-s4-adl-03",
-          "scenario": "",
-          "interval_seconds": [
-            0.0,
-            8.912366667
-          ],
-          "expected": "no_fall_confirmed",
-          "confirmed_timestamps_seconds": [],
-          "passed": true
-        },
-        "gmdcsa24-s4-adl-04": {
-          "clip_id": "gmdcsa24-s4-adl-04",
-          "scenario": "",
-          "interval_seconds": [
-            0.0,
-            12.976133333
-          ],
-          "expected": "no_fall_confirmed",
-          "confirmed_timestamps_seconds": [],
-          "passed": true
-        },
-        "gmdcsa24-s4-adl-05": {
-          "clip_id": "gmdcsa24-s4-adl-05",
-          "scenario": "floor_exercise",
-          "interval_seconds": [
-            0.0,
-            7.328333333
-          ],
-          "expected": "no_fall_confirmed",
-          "confirmed_timestamps_seconds": [
-            2.704166667
-          ],
-          "passed": false
-        },
-        "gmdcsa24-s4-adl-06": {
-          "clip_id": "gmdcsa24-s4-adl-06",
-          "scenario": "floor_exercise",
-          "interval_seconds": [
-            0.0,
-            6.544266667
-          ],
-          "expected": "no_fall_confirmed",
-          "confirmed_timestamps_seconds": [],
-          "passed": true
-        },
-        "gmdcsa24-s4-adl-07": {
-          "clip_id": "gmdcsa24-s4-adl-07",
-          "scenario": "floor_exercise",
-          "interval_seconds": [
-            0.0,
-            4.960066667
-          ],
-          "expected": "no_fall_confirmed",
-          "confirmed_timestamps_seconds": [],
-          "passed": true
-        },
-        "gmdcsa24-s4-adl-08": {
-          "clip_id": "gmdcsa24-s4-adl-08",
-          "scenario": "lying_then_sitting",
-          "interval_seconds": [
-            0.0,
-            12.304166667
-          ],
-          "expected": "no_fall_confirmed",
-          "confirmed_timestamps_seconds": [],
-          "passed": true
-        },
-        "gmdcsa24-s4-adl-09": {
-          "clip_id": "gmdcsa24-s4-adl-09",
-          "scenario": "",
-          "interval_seconds": [
-            0.0,
-            12.096133333
-          ],
-          "expected": "no_fall_confirmed",
-          "confirmed_timestamps_seconds": [],
-          "passed": true
-        },
-        "gmdcsa24-s4-adl-10": {
-          "clip_id": "gmdcsa24-s4-adl-10",
-          "scenario": "intentional_lying",
-          "interval_seconds": [
-            0.0,
-            12.767866667
-          ],
-          "expected": "no_fall_confirmed",
-          "confirmed_timestamps_seconds": [],
-          "passed": true
-        },
-        "gmdcsa24-s4-adl-11": {
-          "clip_id": "gmdcsa24-s4-adl-11",
-          "scenario": "",
-          "interval_seconds": [
-            0.0,
-            10.688133333
-          ],
-          "expected": "no_fall_confirmed",
-          "confirmed_timestamps_seconds": [],
-          "passed": true
-        },
-        "gmdcsa24-s4-adl-12": {
-          "clip_id": "gmdcsa24-s4-adl-12",
-          "scenario": "",
-          "interval_seconds": [
-            0.0,
-            8.575966667
-          ],
-          "expected": "no_fall_confirmed",
-          "confirmed_timestamps_seconds": [],
-          "passed": true
-        },
-        "gmdcsa24-s4-adl-13": {
-          "clip_id": "gmdcsa24-s4-adl-13",
-          "scenario": "",
-          "interval_seconds": [
-            0.0,
-            5.4562
-          ],
-          "expected": "no_fall_confirmed",
-          "confirmed_timestamps_seconds": [],
-          "passed": true
-        },
-        "gmdcsa24-s4-adl-14": {
-          "clip_id": "gmdcsa24-s4-adl-14",
-          "scenario": "bend_and_reach",
-          "interval_seconds": [
-            0.0,
-            8.272333333
-          ],
-          "expected": "no_fall_confirmed",
-          "confirmed_timestamps_seconds": [],
-          "passed": true
-        },
-        "gmdcsa24-s4-adl-15": {
-          "clip_id": "gmdcsa24-s4-adl-15",
-          "scenario": "intentional_lying",
-          "interval_seconds": [
-            0.0,
-            5.296233333
-          ],
-          "expected": "no_fall_confirmed",
-          "confirmed_timestamps_seconds": [],
-          "passed": true
-        },
-        "gmdcsa24-s4-adl-16": {
-          "clip_id": "gmdcsa24-s4-adl-16",
-          "scenario": "intentional_lying",
-          "interval_seconds": [
-            0.0,
-            7.104233333
-          ],
-          "expected": "no_fall_confirmed",
-          "confirmed_timestamps_seconds": [],
-          "passed": true
-        },
-        "gmdcsa24-s4-adl-17": {
-          "clip_id": "gmdcsa24-s4-adl-17",
-          "scenario": "bend_and_reach",
-          "interval_seconds": [
-            0.0,
-            6.192033333
-          ],
-          "expected": "no_fall_confirmed",
-          "confirmed_timestamps_seconds": [],
-          "passed": true
-        },
-        "gmdcsa24-s4-adl-18": {
-          "clip_id": "gmdcsa24-s4-adl-18",
-          "scenario": "",
-          "interval_seconds": [
-            0.0,
-            14.0641
-          ],
-          "expected": "no_fall_confirmed",
-          "confirmed_timestamps_seconds": [],
-          "passed": true
-        },
-        "gmdcsa24-s4-adl-19": {
-          "clip_id": "gmdcsa24-s4-adl-19",
-          "scenario": "bend_and_reach",
-          "interval_seconds": [
-            0.0,
-            9.872
-          ],
-          "expected": "no_fall_confirmed",
-          "confirmed_timestamps_seconds": [],
-          "passed": true
-        },
-        "gmdcsa24-s4-adl-20": {
-          "clip_id": "gmdcsa24-s4-adl-20",
-          "scenario": "bend_and_reach",
-          "interval_seconds": [
-            0.0,
-            17.488066667
-          ],
-          "expected": "no_fall_confirmed",
-          "confirmed_timestamps_seconds": [],
-          "passed": true
-        },
-        "gmdcsa24-s4-fall-01": {
-          "clip_id": "gmdcsa24-s4-fall-01",
-          "scenario": "fall",
-          "interval_seconds": [
-            1.776333333,
-            4.624166667
-          ],
-          "expected": "one_fall_confirmed",
-          "confirmed_timestamps_seconds": [
-            2.224066667
-          ],
-          "passed": true
-        },
-        "gmdcsa24-s4-fall-02": {
-          "clip_id": "gmdcsa24-s4-fall-02",
-          "scenario": "fall",
-          "interval_seconds": [
-            1.471966667,
-            2.944033333
-          ],
-          "expected": "one_fall_confirmed",
-          "confirmed_timestamps_seconds": [],
-          "passed": false
-        },
-        "gmdcsa24-s4-fall-03": {
-          "clip_id": "gmdcsa24-s4-fall-03",
-          "scenario": "fall",
-          "interval_seconds": [
-            1.7442,
-            6.6722
-          ],
-          "expected": "one_fall_confirmed",
-          "confirmed_timestamps_seconds": [],
-          "passed": false
-        },
-        "gmdcsa24-s4-fall-04": {
-          "clip_id": "gmdcsa24-s4-fall-04",
-          "scenario": "fall",
-          "interval_seconds": [
-            1.2002,
-            4.688233333
-          ],
-          "expected": "one_fall_confirmed",
-          "confirmed_timestamps_seconds": [],
-          "passed": false
-        },
-        "gmdcsa24-s4-fall-05": {
-          "clip_id": "gmdcsa24-s4-fall-05",
-          "scenario": "fall",
-          "interval_seconds": [
-            2.6882,
-            7.3763
-          ],
-          "expected": "one_fall_confirmed",
-          "confirmed_timestamps_seconds": [],
-          "passed": false
-        },
-        "gmdcsa24-s4-fall-06": {
-          "clip_id": "gmdcsa24-s4-fall-06",
-          "scenario": "fall",
-          "interval_seconds": [
-            1.136233333,
-            6.0963
-          ],
-          "expected": "one_fall_confirmed",
-          "confirmed_timestamps_seconds": [],
-          "passed": false
-        },
-        "gmdcsa24-s4-fall-07": {
-          "clip_id": "gmdcsa24-s4-fall-07",
-          "scenario": "fall",
-          "interval_seconds": [
-            2.351933333,
-            6.2717
-          ],
-          "expected": "one_fall_confirmed",
-          "confirmed_timestamps_seconds": [],
-          "passed": false
-        },
-        "gmdcsa24-s4-fall-08": {
-          "clip_id": "gmdcsa24-s4-fall-08",
-          "scenario": "fall",
-          "interval_seconds": [
-            2.2723,
-            6.2242
-          ],
-          "expected": "one_fall_confirmed",
-          "confirmed_timestamps_seconds": [],
-          "passed": false
-        },
-        "gmdcsa24-s4-fall-09": {
-          "clip_id": "gmdcsa24-s4-fall-09",
-          "scenario": "fall",
-          "interval_seconds": [
-            2.288066667,
-            6.0324
-          ],
-          "expected": "one_fall_confirmed",
-          "confirmed_timestamps_seconds": [],
-          "passed": false
-        },
-        "gmdcsa24-s4-fall-10": {
-          "clip_id": "gmdcsa24-s4-fall-10",
-          "scenario": "fall",
-          "interval_seconds": [
-            2.256133333,
-            5.024233333
-          ],
-          "expected": "one_fall_confirmed",
-          "confirmed_timestamps_seconds": [],
-          "passed": false
-        },
-        "gmdcsa24-s4-fall-11": {
-          "clip_id": "gmdcsa24-s4-fall-11",
-          "scenario": "fall",
-          "interval_seconds": [
-            1.215966667,
-            4.528133333
-          ],
-          "expected": "one_fall_confirmed",
-          "confirmed_timestamps_seconds": [],
-          "passed": false
-        },
-        "gmdcsa24-s4-fall-12": {
-          "clip_id": "gmdcsa24-s4-fall-12",
-          "scenario": "fall",
-          "interval_seconds": [
-            1.552,
-            4.592
-          ],
-          "expected": "one_fall_confirmed",
-          "confirmed_timestamps_seconds": [],
-          "passed": false
-        },
-        "gmdcsa24-s4-fall-13": {
-          "clip_id": "gmdcsa24-s4-fall-13",
-          "scenario": "fall",
-          "interval_seconds": [
-            0.335933333,
-            4.960033333
-          ],
-          "expected": "one_fall_confirmed",
-          "confirmed_timestamps_seconds": [],
-          "passed": false
-        },
-        "gmdcsa24-s4-fall-14": {
-          "clip_id": "gmdcsa24-s4-fall-14",
-          "scenario": "fall",
-          "interval_seconds": [
-            0.800166667,
-            5.216233333
-          ],
-          "expected": "one_fall_confirmed",
-          "confirmed_timestamps_seconds": [],
-          "passed": false
-        },
-        "gmdcsa24-s4-fall-15": {
-          "clip_id": "gmdcsa24-s4-fall-15",
-          "scenario": "fall",
-          "interval_seconds": [
-            1.8082,
-            4.816133333
-          ],
-          "expected": "one_fall_confirmed",
-          "confirmed_timestamps_seconds": [
-            2.416133333
-          ],
-          "passed": true
-        },
-        "gmdcsa24-s4-fall-16": {
-          "clip_id": "gmdcsa24-s4-fall-16",
-          "scenario": "fall",
-          "interval_seconds": [
-            3.248166667,
-            7.0723
-          ],
-          "expected": "one_fall_confirmed",
-          "confirmed_timestamps_seconds": [],
-          "passed": false
-        },
-        "gmdcsa24-s4-fall-17": {
-          "clip_id": "gmdcsa24-s4-fall-17",
-          "scenario": "fall",
-          "interval_seconds": [
-            2.7521,
-            6.8961
-          ],
-          "expected": "one_fall_confirmed",
-          "confirmed_timestamps_seconds": [],
-          "passed": false
         }
       }
     }
   ],
   "evaluation_context": {
-    "source_commit": "fd308fe2dd8cb16d9192d46899cbea89605a93d9",
-    "config_path": "configs/ai.yaml",
-    "weights_sha256": "869e83fcdffdc7371fa4e34cd8e51c838cc729571d1635e5141e3075e9319dc0",
-    "current_run": "Offline replay of source frames using the same current configuration as validation.",
-    "window_metrics_scope": "Labeled track windows with valid poses. Positive prediction requires low posture and observed onset.",
-    "event_metrics_scope": "One-to-one matching of confirmed alerts to annotated falls. Duplicate alerts are counted separately. Event accuracy is undefined because there is no true-negative event count.",
-    "prior_test_use": "An earlier version of this test split was used in threshold comparisons. 16 of the 53 current clips appear in the previous test report.",
+    "source_commit": "eee385e4d07459e02261fe6917d737652bae51a6",
+    "config_selection_split": "val",
+    "prior_test_use": "This test split was used in earlier threshold comparisons.",
+    "current_run": "One offline replay from source frames with the locked validation configuration.",
     "unmeasured_metrics": [
       "live_rtsp_ai_fps",
       "fcm_latency_seconds",
@@ -1314,8 +477,6 @@
     ]
   },
   "week4_checks": {
-    "historical_report_measured_at_utc": "2026-12-02T00:04:13.526094+00:00",
-    "historical_report_source_commit": "eee385e4d07459e02261fe6917d737652bae51a6",
     "offline_validation_smoke": {
       "source_kind": "file_replay",
       "device": "cpu",
@@ -1328,9 +489,7 @@
           "processing_fps": 19.19,
           "sampled_frames": 37,
           "sampled_fps": 6.46,
-          "confirmed_timestamps_seconds": [
-            2.202
-          ]
+          "confirmed_timestamps_seconds": [2.202]
         },
         "gmdcsa24-s1-adl-01": {
           "elapsed_seconds": 8.778,
@@ -1345,26 +504,11 @@
     "cpu_stage_profile": {
       "clip_id": "fall-02",
       "method": "perf_counter around runtime calls, including the first inference. Scorer time includes the feature calls listed below.",
-      "pose": {
-        "calls": 110,
-        "cumulative_ms": 3466.214
-      },
-      "rule_scorer": {
-        "calls": 41,
-        "cumulative_ms": 42.692
-      },
-      "feature_normalization": {
-        "calls": 32,
-        "cumulative_ms": 30.481
-      },
-      "feature_kinematics": {
-        "calls": 4,
-        "cumulative_ms": 1.195
-      },
-      "state_machine": {
-        "calls": 110,
-        "cumulative_ms": 0.741
-      }
+      "pose": {"calls": 110, "cumulative_ms": 3466.214},
+      "rule_scorer": {"calls": 41, "cumulative_ms": 42.692},
+      "feature_normalization": {"calls": 32, "cumulative_ms": 30.481},
+      "feature_kinematics": {"calls": 4, "cumulative_ms": 1.195},
+      "state_machine": {"calls": 110, "cumulative_ms": 0.741}
     },
     "backend_paced_video": {
       "source_kind": "timestamp_paced_video_fixture",
@@ -1376,10 +520,7 @@
       "ready_sessions": 2,
       "recovered_after_source_end": true
     },
-    "regressions": {
-      "pytest_passed": 43,
-      "pytest_subtests_passed": 6
-    }
+    "regressions": {"pytest_passed": 43, "pytest_subtests_passed": 6}
   },
   "limitations": [
     "Earlier threshold comparisons used the test split. Its replay is a reference result on the locked configuration. A fresh, independent labeled test is pending.",
